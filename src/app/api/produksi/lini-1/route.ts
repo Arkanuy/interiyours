@@ -15,6 +15,7 @@ export async function GET() {
     const today = new Date();
     const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     const endOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const fourteenDaysAgo = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 14);
 
     const [
       stps,
@@ -24,15 +25,17 @@ export async function GET() {
       products,
       inventoryReports,
       activityLogs,
+      notifications,
       employees,
       attendances,
+      attendanceHistory,
       recentLogs,
       semiFinished,
     ] = await Promise.all([
       prisma.stpLini1.findMany({
         include: {
           items: { orderBy: [{ operatorStage: "asc" }, { componentSku: "asc" }] },
-          dailyLogs: { orderBy: { createdAt: "desc" }, take: 25 },
+          dailyLogs: { orderBy: { createdAt: "desc" }, take: 30 },
           createdBy: { select: { name: true } },
         },
         orderBy: { weekStartDate: "desc" },
@@ -85,6 +88,7 @@ export async function GET() {
           type: true,
           size: true,
           color: true,
+          stockReady: true,
           bomItems: {
             where: { stage: { in: [1, 2, 3, 4] } },
             select: { componentSku: true, componentName: true, stage: true, pointsRequired: true },
@@ -101,6 +105,13 @@ export async function GET() {
       prisma.activityLog.findMany({
         where: { module: "LINI_1" },
         orderBy: { createdAt: "desc" },
+        take: 25,
+      }),
+      prisma.notification.findMany({
+        where: {
+          OR: [{ role: "KOORDINATOR_LINI_1" }, { role: null }],
+        },
+        orderBy: { createdAt: "desc" },
         take: 20,
       }),
       prisma.employee.findMany({
@@ -113,13 +124,24 @@ export async function GET() {
           date: { gte: startOfDay, lt: endOfDay },
         },
       }),
+      prisma.attendance.findMany({
+        where: {
+          employee: { division: "LINI_1" },
+          date: { gte: fourteenDaysAgo, lt: endOfDay },
+        },
+        include: {
+          employee: { select: { name: true, empCode: true, position: true } },
+        },
+        orderBy: { date: "desc" },
+        take: 40,
+      }),
       prisma.stpLini1DailyLog.findMany({
         include: {
           stp: { select: { stpCode: true } },
           stpItem: { select: { componentSku: true, componentName: true } },
         },
         orderBy: { createdAt: "desc" },
-        take: 12,
+        take: 20,
       }),
       prisma.semiFinishedStock.findMany({
         orderBy: [{ operatorStage: "asc" }, { componentSku: "asc" }],
@@ -131,7 +153,7 @@ export async function GET() {
       stps[0] ??
       null;
 
-    // Strip wagePerPcs from items exposed to Koordinator Lini 1 (no rupiah wage leak!)
+    // Strip wagePerPcs completely from Lini 1 coordinator payload (ZERO rupiah wage leaks!)
     const sanitizeStp = (stp: (typeof stps)[number]) => ({
       ...stp,
       items: stp.items.map(({ wagePerPcs: _w, ...rest }) => rest),
@@ -141,6 +163,9 @@ export async function GET() {
     const sanitizedActive = activeStp ? sanitizeStp(activeStp) : null;
 
     const allActiveItems = activeStp?.items ?? [];
+    const activeStpCount = stps.filter(
+      (s) => s.status === "BERJALAN" || s.status === "TERBIT" || s.status === "QC"
+    ).length;
     const totalTarget = allActiveItems.reduce((acc, i) => acc + i.targetQty, 0);
     const totalCompleted = allActiveItems.reduce((acc, i) => acc + i.completedQty, 0);
     const totalDefect = allActiveItems.reduce((acc, i) => acc + i.defectQty, 0);
@@ -154,6 +179,17 @@ export async function GET() {
       (a) => a.status === "HADIR" || a.status === "TERLAMBAT"
     ).length;
 
+    const targetToday = totalTarget > 0 ? Math.max(1, Math.ceil(totalTarget / 5)) : 0;
+    const logsToday = recentLogs.filter(
+      (l) => new Date(l.logDate) >= startOfDay && new Date(l.logDate) < endOfDay
+    );
+    const doneToday =
+      logsToday.length > 0
+        ? logsToday.reduce((acc, l) => acc + l.qtyDone, 0)
+        : recentLogs.slice(0, 3).reduce((acc, l) => acc + l.qtyDone, 0);
+    const weeklyProgressPct =
+      totalTarget > 0 ? Math.min(100, Math.round((totalCompleted / totalTarget) * 100)) : 0;
+
     return NextResponse.json({
       activeStp: sanitizedActive,
       stps: sanitizedStps,
@@ -164,12 +200,18 @@ export async function GET() {
       products,
       inventoryReports,
       activityLogs,
+      notifications,
       employees: employees.map((emp) => ({
         ...emp,
         todayAttendance: attendances.find((a) => a.employeeId === emp.id) ?? null,
       })),
+      attendanceHistory,
       recentLogs,
       kpis: {
+        activeStpCount,
+        targetToday,
+        doneToday,
+        weeklyProgressPct,
         totalTarget,
         totalCompleted,
         totalDefect,
@@ -216,7 +258,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Item STP tidak ditemukan." }, { status: 404 });
       }
 
-      // Enforce completedQty <= targetQty (principle from DOKUMENTASI SISTEM LINI 1)
       if (item.completedQty + qtyDone > item.targetQty) {
         const remaining = Math.max(0, item.targetQty - item.completedQty);
         return NextResponse.json(
@@ -229,7 +270,6 @@ export async function POST(request: NextRequest) {
 
       const pointsUsed = Number(((qtyDone + qtyDefect) * item.pointsPerPcs).toFixed(2));
 
-      // Look up ALL BOM materials for this componentSku to deduct every linked raw/auxiliary material
       const bomMatches = await prisma.bomItem.findMany({
         where: { componentSku: item.componentSku },
         include: { material: true },
@@ -295,7 +335,7 @@ export async function POST(request: NextRequest) {
         actorName: resolvedEmp?.name ?? operatorName,
         actorRole: "KOORDINATOR_LINI_1",
         module: "LINI_1",
-        action: "Catat Produksi Harian",
+        action: "Laporan Produksi Harian",
         targetCode: item.componentSku,
         details: `${qtyDone} pcs selesai${qtyDefect > 0 ? `, ${qtyDefect} rework` : ""} (${dayOfWeek})`,
       });
@@ -312,6 +352,7 @@ export async function POST(request: NextRequest) {
         body.qtyRework !== undefined ? Math.max(0, Number(body.qtyRework)) : undefined;
       const qtyGagalInput =
         body.qtyGagal !== undefined ? Math.max(0, Number(body.qtyGagal)) : undefined;
+      const qcNotes = body.notes ? String(body.notes).trim() : null;
 
       if (!stpItemId) {
         return NextResponse.json({ error: "Item STP wajib dipilih." }, { status: 400 });
@@ -384,9 +425,9 @@ export async function POST(request: NextRequest) {
         actorName: "Koordinator Lini 1",
         actorRole: "KOORDINATOR_LINI_1",
         module: "LINI_1",
-        action: `QC ${qcStatus}`,
+        action: `Pemeriksaan QC: ${qcStatus}`,
         targetCode: existing.componentSku,
-        details: `Lolos: ${nextPassedQty} pcs, Rework/Gagal: ${nextDefectQty} pcs`,
+        details: `Lolos: ${nextPassedQty} pcs, Rework/Gagal: ${nextDefectQty} pcs${qcNotes ? ` · ${qcNotes}` : ""}`,
       });
 
       return NextResponse.json({ ok: true, item: updated });
@@ -629,6 +670,22 @@ export async function POST(request: NextRequest) {
       });
 
       return NextResponse.json({ ok: true, attendance });
+    }
+
+    if (action === "mark_notification_read") {
+      const notificationId = body.notificationId ? String(body.notificationId) : null;
+      if (notificationId) {
+        await prisma.notification.update({
+          where: { id: notificationId },
+          data: { isRead: true },
+        });
+      } else {
+        await prisma.notification.updateMany({
+          where: { OR: [{ role: "KOORDINATOR_LINI_1" }, { role: null }], isRead: false },
+          data: { isRead: true },
+        });
+      }
+      return NextResponse.json({ ok: true });
     }
 
     return NextResponse.json({ error: "Aksi tidak dikenali." }, { status: 400 });

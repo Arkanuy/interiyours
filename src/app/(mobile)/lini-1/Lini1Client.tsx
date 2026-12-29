@@ -3,19 +3,17 @@
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  CheckCircle2,
-  AlertTriangle,
-  ClipboardCheck,
-  Package,
-  Users,
-  Plus,
+  ArrowLeft,
+  ChevronRight,
   RefreshCw,
   Calendar,
   Wrench,
   Send,
-  PackageCheck,
+  ClipboardCheck,
   FileText,
   History,
+  CheckCircle2,
+  ArrowUpDown,
 } from "lucide-react";
 import { MobileShell } from "@/components/layout";
 import {
@@ -24,214 +22,89 @@ import {
   Select,
   Textarea,
   StatusBadge,
-  Tabs,
-  Modal,
   EmptyState,
   AnimatedNumber,
   STUDIO_EASE,
 } from "@/components/ui";
 import type { SessionUser } from "@/lib/auth";
 import { cn, formatDate, formatDateTime, formatNumber } from "@/lib/utils";
+import type { Lini1Payload, StpL1Item, MaterialItem } from "./types";
+import { Lini1MoreView } from "./Lini1MoreView";
 
 type Lini1Tab = "dashboard" | "stp" | "qc" | "stok" | "lainnya";
-type Lini1MoreSub = "produk" | "po" | "persediaan" | "absensi" | "aktivitas" | "arsip";
+type StpSubView =
+  | "main"
+  | "detail"
+  | "report"
+  | "report_history"
+  | "full"
+  | "schedule"
+  | "changes";
+type QcSubView = "main" | "detail" | "history";
+type StokSubView = "main" | "detail" | "procurement" | "movements";
 
 const DAYS = ["SENIN", "SELASA", "RABU", "KAMIS", "JUMAT"] as const;
-const STAGE_LABELS: Record<number, { title: string; role: string }> = {
-  1: { title: "Tahap 1 · Frame Jam & Plate", role: "Operator 1 (Potong)" },
-  2: { title: "Tahap 2 · Frame Cermin & Kaca", role: "Operator 2 (Cermin)" },
-  3: { title: "Tahap 3 · Amplas & Lem", role: "Operator 3 (Amplas)" },
-  4: { title: "Tahap 4 · Finishing & Cat", role: "Operator 4 (Cat)" },
+const WEEKDAY_HEADERS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"] as const;
+
+// December 2026 starts on Tuesday (offset 1 from Monday). Active STP week: Mon 21 – Fri 25 Dec 2026.
+const DEC_2026_CALENDAR: { day: number | null; weekday?: (typeof DAYS)[number] }[] = [
+  { day: null },
+  ...Array.from({ length: 31 }, (_, idx) => {
+    const d = idx + 1;
+    const col = (d + 1 - 1) % 7; // 0=Mon .. 6=Sun
+    const weekday = col < 5 ? DAYS[col] : undefined;
+    return { day: d, weekday };
+  }),
+];
+
+const STAGE_NAMES: Record<number, string> = {
+  1: "Operator 1 · Frame Jam & Plate",
+  2: "Operator 2 · Frame Cermin & Kaca",
+  3: "Operator 3 · Amplas & Lem",
+  4: "Operator 4 · Finishing & Cat",
 };
 
-interface StpL1Item {
-  id: string;
-  stpId: string;
-  componentSku: string;
-  componentName: string;
-  operatorStage: number;
-  targetQty: number;
-  completedQty: number;
-  defectQty: number;
-  qcPassedQty: number;
-  stockSynced: boolean;
-  pointsPerPcs: number;
-  qcStatus: string;
-}
-
-interface DailyLog {
-  id: string;
-  logDate: string;
-  dayOfWeek: string;
-  operatorName: string;
-  operatorStage: number;
-  qtyDone: number;
-  qtyDefect: number;
-  pointsUsed: number;
-  notes: string | null;
-  stp?: { stpCode: string };
-  stpItem?: { componentSku: string; componentName: string };
-}
-
-interface StpL1 {
-  id: string;
-  stpCode: string;
-  weekStartDate: string;
-  weekEndDate: string;
-  status: string;
-  totalPoints: number;
-  notes: string | null;
-  items: StpL1Item[];
-  dailyLogs: DailyLog[];
-}
-
-interface MaterialItem {
-  id: string;
-  sku: string;
-  name: string;
-  category: string;
-  unit: string;
-  stock: number;
-  minStock: number;
-  pointsPerUnit: number;
-  supplierName: string | null;
-}
-
-interface ProcurementItem {
-  id: string;
-  requestCode: string;
-  qtyRequested: number;
-  urgency: string;
-  status: string;
-  reason: string | null;
-  createdAt: string;
-  material: { sku: string; name: string; unit: string };
-}
-
-interface PoL1Row {
-  id: string;
-  poCode: string;
-  supplierName: string;
-  status: string;
-  receivedDate: string | null;
-  procurement: {
-    qtyRequested: number;
-    material: { id: string; sku: string; name: string; unit: string };
-  } | null;
-}
-
-interface ProductRef {
-  id: string;
-  sku: string;
-  name: string;
-  category: string;
-  type: string;
-  size: string | null;
-  color: string | null;
-  bomItems: {
-    componentSku: string;
-    componentName: string;
-    stage: number;
-    pointsRequired: number;
-  }[];
-}
-
-interface InventoryReportRow {
-  id: string;
-  reportCode: string;
-  reporterName: string;
-  status: string;
-  notes: string | null;
-  createdAt: string;
-}
-
-interface ActivityLogRow {
-  id: string;
-  actorName: string;
-  action: string;
-  targetCode: string | null;
-  details: string | null;
-  createdAt: string;
-}
-
-interface EmployeeItem {
-  id: string;
-  empCode: string;
-  name: string;
-  position: string;
-  todayAttendance: {
-    id: string;
-    status: string;
-  } | null;
-}
-
-interface Lini1Payload {
-  activeStp: StpL1 | null;
-  stps: StpL1[];
-  materials: MaterialItem[];
-  procurements: ProcurementItem[];
-  purchaseOrders: PoL1Row[];
-  products: ProductRef[];
-  inventoryReports: InventoryReportRow[];
-  activityLogs: ActivityLogRow[];
-  employees: EmployeeItem[];
-  recentLogs: DailyLog[];
-  kpis: {
-    totalTarget: number;
-    totalCompleted: number;
-    totalDefect: number;
-    qcLolosQty: number;
-    reworkCount: number;
-    lowStockCount: number;
-    presentCount: number;
-    totalEmployees: number;
-    totalPoints: number;
-  };
+function formatTimeShort(dateStr: string): string {
+  const d = new Date(dateStr);
+  return `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 export function Lini1Client({ user }: { user: SessionUser | null }) {
   const [tab, setTab] = React.useState<Lini1Tab>("dashboard");
-  const [moreSub, setMoreSub] = React.useState<Lini1MoreSub>("produk");
   const [data, setData] = React.useState<Lini1Payload | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<string | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
-
-  const [selectedDay, setSelectedDay] = React.useState<(typeof DAYS)[number]>("SENIN");
-
-  // Modal: Daily Production Log
-  const [logModalOpen, setLogModalOpen] = React.useState(false);
-  const [logItemId, setLogItemId] = React.useState("");
-  const [logEmployeeId, setLogEmployeeId] = React.useState("");
-  const [logQtyDone, setLogQtyDone] = React.useState("5");
-  const [logQtyDefect, setLogQtyDefect] = React.useState("0");
-  const [logNotes, setLogNotes] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
 
-  // Modal: Partial QC Lini 1
-  const [qcModalItem, setQcModalItem] = React.useState<StpL1Item | null>(null);
-  const [qcLolos, setQcLolos] = React.useState("0");
-  const [qcRework, setQcRework] = React.useState("0");
-  const [qcGagal, setQcGagal] = React.useState("0");
+  // STP drill-downs
+  const [stpView, setStpView] = React.useState<StpSubView>("main");
+  const [selectedCalDay, setSelectedCalDay] = React.useState<number>(23); // Wed 23 Dec 2026
+  const [selectedDayName, setSelectedDayName] = React.useState<(typeof DAYS)[number]>("RABU");
+  const [selectedStpItemId, setSelectedStpItemId] = React.useState<string>("");
 
-  // Modal: Procurement Request
-  const [procModalOpen, setProcModalOpen] = React.useState(false);
-  const [procMaterialId, setProcMaterialId] = React.useState("");
+  // L1 05 Daily Production Report form state
+  const [repEmployeeId, setRepEmployeeId] = React.useState("");
+  const [repQtyDone, setRepQtyDone] = React.useState("5");
+  const [repQtyDefect, setRepQtyDefect] = React.useState("0");
+  const [repNotes, setRepNotes] = React.useState("");
+
+  // QC drill-downs (L1 06, L1 07, L1 07a)
+  const [qcView, setQcView] = React.useState<QcSubView>("main");
+  const [qcFilter, setQcFilter] = React.useState<"ALL" | "PENDING" | "DONE">("ALL");
+  const [selectedQcItemId, setSelectedQcItemId] = React.useState<string>("");
+  const [qcLolos, setQcLolos] = React.useState("0");
+  const [qcGagal, setQcGagal] = React.useState("0");
+  const [qcRework, setQcRework] = React.useState("0");
+  const [qcNotes, setQcNotes] = React.useState("");
+
+  // Stok drill-downs (L1 12, L1 12a, L1 13, L1 14)
+  const [stokView, setStokView] = React.useState<StokSubView>("main");
+  const [selectedMaterialId, setSelectedMaterialId] = React.useState<string>("");
   const [procQty, setProcQty] = React.useState("10");
   const [procUrgency, setProcUrgency] = React.useState("NORMAL");
   const [procReason, setProcReason] = React.useState("");
-
-  // Modal: Inventory Report (LS-L1)
-  const [stockModalMat, setStockModalMat] = React.useState<MaterialItem | null>(null);
-  const [physicalStock, setPhysicalStock] = React.useState("");
-  const [stockNotes, setStockNotes] = React.useState("");
-
-  // Modal: Receive PO L1
-  const [poModal, setPoModal] = React.useState<PoL1Row | null>(null);
-  const [poGoodQty, setPoGoodQty] = React.useState("0");
-  const [poDamagedQty, setPoDamagedQty] = React.useState("0");
-  const [poDamageNotes, setPoDamageNotes] = React.useState("");
 
   const fetchData = React.useCallback(async () => {
     setError(null);
@@ -256,63 +129,88 @@ export function Lini1Client({ user }: { user: SessionUser | null }) {
     setTimeout(() => setFeedback((cur) => (cur === msg ? null : cur)), 4000);
   };
 
-  const openLogModal = (item?: StpL1Item) => {
-    const firstItem = item ?? data?.activeStp?.items[0];
-    setLogItemId(firstItem?.id ?? "");
-    const stageIdx = (firstItem?.operatorStage ?? 1) - 1;
-    const emp = data?.employees[stageIdx] ?? data?.employees[0];
-    setLogEmployeeId(emp?.id ?? "");
-    const rem = firstItem ? Math.max(1, firstItem.targetQty - firstItem.completedQty) : 5;
-    setLogQtyDone(String(Math.min(5, rem)));
-    setLogQtyDefect("0");
-    setLogNotes("");
-    setLogModalOpen(true);
+  const handleTabChange = (next: string) => {
+    setTab(next as Lini1Tab);
+    setStpView("main");
+    setQcView("main");
+    setStokView("main");
   };
 
-  const handleSubmitLog = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!data?.activeStp || !logItemId) return;
+  const activeStp = data?.activeStp ?? null;
+  const kpis = data?.kpis;
+  const selectedStpItem: StpL1Item | null =
+    activeStp?.items.find((i) => i.id === selectedStpItemId) ?? activeStp?.items[0] ?? null;
+  const selectedQcItem: StpL1Item | null =
+    activeStp?.items.find((i) => i.id === selectedQcItemId) ?? activeStp?.items[0] ?? null;
+  const selectedMaterial: MaterialItem | null =
+    data?.materials.find((m) => m.id === selectedMaterialId) ?? data?.materials[0] ?? null;
+
+  const openStpItemDetail = (item: StpL1Item) => {
+    setSelectedStpItemId(item.id);
+    setTab("stp");
+    setStpView("detail");
+  };
+
+  const openDailyReportForm = (item: StpL1Item) => {
+    setSelectedStpItemId(item.id);
+    const stageIdx = Math.max(0, item.operatorStage - 1);
+    setRepEmployeeId(data?.employees[stageIdx]?.id ?? data?.employees[0]?.id ?? "");
+    const rem = Math.max(1, item.targetQty - item.completedQty);
+    setRepQtyDone(String(Math.min(5, rem)));
+    setRepQtyDefect("0");
+    setRepNotes("");
+    setStpView("report");
+  };
+
+  const handleSubmitDailyReport = async (isDraft: boolean) => {
+    if (!activeStp || !selectedStpItem) return;
+    if (isDraft) {
+      showNotice("Draft laporan harian disimpan lokal. Tekan Kirim Laporan untuk mencatat ke STP.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
-      const selectedEmp = data.employees.find((emp) => emp.id === logEmployeeId);
+      const emp = data?.employees.find((e) => e.id === repEmployeeId);
       const res = await fetch("/api/produksi/lini-1", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "log_daily",
-          stpId: data.activeStp.id,
-          stpItemId: logItemId,
-          dayOfWeek: selectedDay,
-          employeeId: selectedEmp?.id ?? null,
-          operatorName: selectedEmp?.name ?? "Operator Lini 1",
-          qtyDone: Number(logQtyDone),
-          qtyDefect: Number(logQtyDefect),
-          notes: logNotes,
+          stpId: activeStp.id,
+          stpItemId: selectedStpItem.id,
+          dayOfWeek: selectedDayName,
+          employeeId: emp?.id ?? null,
+          operatorName: emp?.name ?? "Operator Lini 1",
+          qtyDone: Number(repQtyDone),
+          qtyDefect: Number(repQtyDefect),
+          notes: repNotes,
         }),
       });
       const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "Gagal menyimpan laporan harian.");
-      setLogModalOpen(false);
-      showNotice("Laporan produksi harian tersimpan & pemakaian bahan baku terpotong.");
+      if (!res.ok) throw new Error(json.error ?? "Gagal mengirim laporan produksi.");
+      showNotice("Laporan Produksi Harian terkirim & bahan baku terpotong otomatis.");
+      setStpView("detail");
       await fetchData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan laporan.");
+      setError(err instanceof Error ? err.message : "Gagal mengirim laporan.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const openQcModal = (item: StpL1Item) => {
-    setQcModalItem(item);
+  const openQcDetail = (item: StpL1Item) => {
+    setSelectedQcItemId(item.id);
     setQcLolos(String(item.qcPassedQty || item.completedQty));
     setQcRework(String(item.defectQty || 0));
     setQcGagal("0");
+    setQcNotes("");
+    setQcView("detail");
   };
 
   const handleSubmitQc = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!qcModalItem) return;
+    if (!selectedQcItem) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -331,20 +229,21 @@ export function Lini1Client({ user }: { user: SessionUser | null }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "qc_update",
-          stpItemId: qcModalItem.id,
+          stpItemId: selectedQcItem.id,
           qcStatus,
           qtyLolos: lolosNum,
           qtyRework: reworkNum,
           qtyGagal: gagalNum,
+          notes: qcNotes,
         }),
       });
       const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "Gagal memperbarui QC.");
-      setQcModalItem(null);
-      showNotice("Hasil QC tercatat & stok komponen setengah jadi disinkronkan.");
+      if (!res.ok) throw new Error(json.error ?? "Gagal menyimpan hasil QC.");
+      showNotice("Hasil QC tersimpan & stok komponen setengah jadi diperbarui.");
+      setQcView("main");
       await fetchData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memperbarui QC.");
+      setError(err instanceof Error ? err.message : "Gagal menyimpan hasil QC.");
     } finally {
       setSubmitting(false);
     }
@@ -352,15 +251,16 @@ export function Lini1Client({ user }: { user: SessionUser | null }) {
 
   const handleSubmitProcurement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!procMaterialId) return;
+    if (!selectedMaterial) return;
     setSubmitting(true);
+    setError(null);
     try {
       const res = await fetch("/api/produksi/lini-1", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "request_procurement",
-          materialId: procMaterialId,
+          materialId: selectedMaterial.id,
           qtyRequested: Number(procQty),
           urgency: procUrgency,
           reason: procReason,
@@ -368,68 +268,12 @@ export function Lini1Client({ user }: { user: SessionUser | null }) {
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error ?? "Gagal mengajukan pengadaan.");
-      setProcModalOpen(false);
+      showNotice("Pengajuan pengadaan bahan baku dikirim ke Admin Operasional.");
       setProcReason("");
-      showNotice("Pengajuan pengadaan bahan dikirim ke Admin Operasional.");
+      setStokView("detail");
       await fetchData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengirim pengajuan.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSubmitInventoryReport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!stockModalMat) return;
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/produksi/lini-1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "submit_inventory_report",
-          materialId: stockModalMat.id,
-          stock: Number(physicalStock),
-          notes: stockNotes,
-        }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "Gagal mengirim laporan persediaan.");
-      setStockModalMat(null);
-      setStockNotes("");
-      showNotice("Laporan Persediaan Fisik (LS-L1) dikirim ke Admin Operasional untuk verifikasi.");
-      await fetchData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengirim laporan persediaan.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleReceivePo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!poModal) return;
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/produksi/lini-1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "receive_po",
-          poId: poModal.id,
-          receivedGoodQty: Number(poGoodQty),
-          receivedDamagedQty: Number(poDamagedQty),
-          damageNotes: poDamageNotes,
-        }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "Gagal mencatat penerimaan PO.");
-      setPoModal(null);
-      showNotice("Penerimaan PO bahan baku Lini 1 tercatat & stok diperbarui.");
-      await fetchData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mencatat penerimaan PO.");
+      setError(err instanceof Error ? err.message : "Gagal mengajukan pengadaan.");
     } finally {
       setSubmitting(false);
     }
@@ -454,96 +298,68 @@ export function Lini1Client({ user }: { user: SessionUser | null }) {
     }
   };
 
-  const activeStp = data?.activeStp ?? null;
-  const kpis = data?.kpis;
-  const progressPct =
-    kpis && kpis.totalTarget > 0
-      ? Math.min(100, Math.round((kpis.totalCompleted / kpis.totalTarget) * 100))
-      : 0;
+  const totalRemaining = Math.max(0, (kpis?.totalTarget ?? 0) - (kpis?.totalCompleted ?? 0));
+  const safeMaterialsCount =
+    data?.materials.filter((m) => m.stock > m.minStock).length ?? 0;
+  const thinMaterialsCount =
+    data?.materials.filter((m) => m.stock > 0 && m.stock <= m.minStock).length ?? 0;
+  const criticalMaterialsCount =
+    data?.materials.filter((m) => m.stock <= 0).length ?? 0;
+
+  const filteredQcItems = React.useMemo(() => {
+    const items = activeStp?.items ?? [];
+    if (qcFilter === "PENDING") {
+      return items.filter((i) => i.qcStatus === "PENDING" || i.qcStatus === "REWORK");
+    }
+    if (qcFilter === "DONE") {
+      return items.filter((i) => i.qcStatus === "LOLOS" || i.qcStatus === "REJECT");
+    }
+    return items;
+  }, [activeStp, qcFilter]);
+
+  const SubBackBar = ({
+    title,
+    onBack,
+    right,
+  }: {
+    title: string;
+    onBack: () => void;
+    right?: React.ReactNode;
+  }) => (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-border-input bg-surface px-3 text-xs font-semibold text-text-primary hover:bg-subtle"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Kembali
+      </button>
+      <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
+      <div>{right}</div>
+    </div>
+  );
 
   return (
     <MobileShell
       role="KOORDINATOR_LINI_1"
       user={user}
       activeTab={tab}
-      onTabChange={(id) => setTab(id as Lini1Tab)}
+      onTabChange={handleTabChange}
       title="Produksi Lini 1"
-      subtitle={
-        activeStp
-          ? `${activeStp.stpCode} · 4 Operator (Potong, Cermin, Amplas, Cat)`
-          : "Workshop Komponen Lini 1"
-      }
+      subtitle={`Halo, ${user?.name ?? "Galih Saputra"} · Koordinator · Operator Jam · ${formatDate(new Date())}`}
       headerRight={
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => openLogModal()}
-            disabled={!activeStp}
-            className="hidden lg:inline-flex h-10 items-center gap-1.5 rounded-md bg-action-primary px-4 text-xs font-semibold text-white hover:bg-action-primary-hover disabled:opacity-50 transition-colors"
-          >
-            <Plus className="h-4 w-4" />
-            Catat Hasil Harian
-          </button>
-          <button
-            type="button"
-            onClick={() => void fetchData()}
-            aria-label="Muat ulang data Lini 1"
-            className="inline-flex h-9 w-9 lg:h-10 lg:w-10 items-center justify-center rounded-md border border-white/25 bg-white/10 text-white hover:bg-white/20 lg:border-border-input lg:bg-surface lg:text-text-primary lg:hover:bg-subtle transition-colors"
-          >
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => void fetchData()}
+          aria-label="Muat ulang data Lini 1"
+          className="inline-flex h-9 w-9 lg:h-10 lg:w-auto lg:px-3.5 items-center justify-center gap-2 rounded-md border border-white/25 bg-white/10 text-white hover:bg-white/20 lg:border-border-input lg:bg-surface lg:text-text-primary lg:hover:bg-subtle text-xs font-medium transition-colors"
+        >
+          <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+          <span className="hidden lg:inline">Muat Ulang</span>
+        </button>
       }
     >
-      {/* 6 Compact KPI Tiles (ZERO rupiah wage info!) */}
-      <section
-        aria-label="Ringkasan Lini 1"
-        className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6 lg:gap-4 min-w-0"
-      >
-        <div className="min-w-0 rounded-xl border border-border bg-surface p-3.5 sm:p-4 shadow-card">
-          <p className="text-xs font-medium text-text-secondary truncate">Target Mingguan</p>
-          <p className="mt-1.5 text-xl font-semibold text-text-primary tabular-nums truncate">
-            <AnimatedNumber value={kpis?.totalTarget ?? 0} />{" "}
-            <span className="text-xs font-normal text-text-secondary">pcs</span>
-          </p>
-        </div>
-        <div className="min-w-0 rounded-xl border border-action-primary/40 bg-[#F4F9F9] p-3.5 sm:p-4 shadow-card">
-          <p className="text-xs font-medium text-text-secondary truncate">Hasil Tercatat</p>
-          <p className="mt-1.5 text-xl font-semibold text-action-primary tabular-nums truncate">
-            <AnimatedNumber value={kpis?.totalCompleted ?? 0} />{" "}
-            <span className="text-xs font-normal text-text-secondary">pcs</span>
-          </p>
-        </div>
-        <div className="min-w-0 rounded-xl border border-border bg-surface p-3.5 sm:p-4 shadow-card">
-          <p className="text-xs font-medium text-text-secondary truncate">Lolos QC</p>
-          <p className="mt-1.5 text-xl font-semibold text-status-success tabular-nums truncate">
-            <AnimatedNumber value={kpis?.qcLolosQty ?? 0} />{" "}
-            <span className="text-xs font-normal text-text-secondary">pcs</span>
-          </p>
-        </div>
-        <div className="min-w-0 rounded-xl border border-border bg-surface p-3.5 sm:p-4 shadow-card">
-          <p className="text-xs font-medium text-text-secondary truncate">Perlu Rework</p>
-          <p className="mt-1.5 text-xl font-semibold text-action-accent tabular-nums truncate">
-            <AnimatedNumber value={kpis?.reworkCount ?? 0} />{" "}
-            <span className="text-xs font-normal text-text-secondary">item</span>
-          </p>
-        </div>
-        <div className="min-w-0 rounded-xl border border-border bg-surface p-3.5 sm:p-4 shadow-card">
-          <p className="text-xs font-medium text-text-secondary truncate">Poin Bahan STP</p>
-          <p className="mt-1.5 text-xl font-semibold text-text-primary tabular-nums truncate">
-            <AnimatedNumber value={Math.round(kpis?.totalPoints ?? 0)} />{" "}
-            <span className="text-xs font-normal text-text-secondary">pt</span>
-          </p>
-        </div>
-        <div className="min-w-0 rounded-xl border border-border bg-surface p-3.5 sm:p-4 shadow-card">
-          <p className="text-xs font-medium text-text-secondary truncate">Kehadiran Tim</p>
-          <p className="mt-1.5 text-xl font-semibold text-text-primary tabular-nums truncate">
-            {kpis?.presentCount ?? 0}/{kpis?.totalEmployees ?? 4}
-            <span className="ml-1 text-xs font-normal text-text-secondary">org</span>
-          </p>
-        </div>
-      </section>
-
       {feedback && (
         <div className="mb-4 rounded-lg border border-[#B0DAC7] bg-[#E2F3EC] px-4 py-2.5 text-xs font-medium text-[#155339]">
           {feedback}
@@ -556,1035 +372,1257 @@ export function Lini1Client({ user }: { user: SessionUser | null }) {
       )}
 
       {loading && !data ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="h-64 animate-pulse rounded-xl bg-subtle lg:col-span-8" />
-          <div className="h-64 animate-pulse rounded-xl bg-subtle lg:col-span-4" />
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div key={n} className="h-20 animate-pulse rounded-xl bg-subtle" />
+            ))}
+          </div>
+          <div className="h-44 animate-pulse rounded-xl bg-subtle" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start min-w-0 max-w-full">
-          <div className="min-w-0 max-w-full lg:col-span-8">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={tab}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.2, ease: STUDIO_EASE }}
-                className="space-y-5"
-              >
-                {/* ==================== TAB 1: DASHBOARD ==================== */}
-                {tab === "dashboard" && (
-                  <>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${tab}-${stpView}-${qcView}-${stokView}`}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: STUDIO_EASE }}
+            className="space-y-5 min-w-0 max-w-full"
+          >
+            {/* ==================== TAB 1: DASHBOARD (L1 01) ==================== */}
+            {tab === "dashboard" && (
+              <>
+                {/* Greeting Banner */}
+                <section className="rounded-xl border border-border bg-surface p-4 sm:p-5 shadow-card">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-text-secondary">
+                        Produksi Lini 1
+                      </p>
+                      <h2 className="mt-0.5 text-lg font-semibold text-text-primary">
+                        Halo, {user?.name ?? "Galih Saputra"}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-text-secondary">
+                        Koordinator · Operator Jam · {formatDate(new Date())}
+                      </p>
+                    </div>
+                    {activeStp && (
+                      <StatusBadge status={activeStp.status} label={activeStp.stpCode} showDot />
+                    )}
+                  </div>
+                </section>
+
+                {/* 6 Compact KPI Tiles (grid-cols-3 on 390px mobile -> grid-cols-6 on desktop) */}
+                <section
+                  aria-label="Ringkasan Produksi Lini 1"
+                  className="grid grid-cols-3 gap-2.5 lg:grid-cols-6 lg:gap-3 min-w-0"
+                >
+                  <div className="min-w-0 rounded-xl border border-border bg-surface p-3 shadow-card">
+                    <p className="text-xs text-text-secondary truncate">STP aktif</p>
+                    <p className="mt-1 text-xl font-semibold text-text-primary tabular-nums">
+                      <AnimatedNumber value={kpis?.activeStpCount ?? 0} />
+                    </p>
+                  </div>
+                  <div className="min-w-0 rounded-xl border border-border bg-surface p-3 shadow-card">
+                    <p className="text-xs text-text-secondary truncate">Target hari ini</p>
+                    <p className="mt-1 text-xl font-semibold text-text-primary tabular-nums">
+                      <AnimatedNumber value={kpis?.targetToday ?? 0} />
+                    </p>
+                  </div>
+                  <div className="min-w-0 rounded-xl border border-action-primary/40 bg-[#F4F9F9] p-3 shadow-card">
+                    <p className="text-xs text-text-secondary truncate">Hasil hari ini</p>
+                    <p className="mt-1 text-xl font-semibold text-action-primary tabular-nums">
+                      <AnimatedNumber value={kpis?.doneToday ?? 0} />
+                    </p>
+                  </div>
+                  <div className="min-w-0 rounded-xl border border-border bg-surface p-3 shadow-card">
+                    <p className="text-xs text-text-secondary truncate">Progres mingguan</p>
+                    <p className="mt-1 text-xl font-semibold text-brand-dark tabular-nums">
+                      {kpis?.weeklyProgressPct ?? 0}%
+                    </p>
+                  </div>
+                  <div className="min-w-0 rounded-xl border border-border bg-surface p-3 shadow-card">
+                    <p className="text-xs text-text-secondary truncate">QC lolos hari ini</p>
+                    <p className="mt-1 text-xl font-semibold text-status-success tabular-nums">
+                      <AnimatedNumber value={kpis?.qcLolosQty ?? 0} />
+                    </p>
+                  </div>
+                  <div className="min-w-0 rounded-xl border border-border bg-surface p-3 shadow-card">
+                    <p className="text-xs text-text-secondary truncate">QC gagal hari ini</p>
+                    <p className="mt-1 text-xl font-semibold text-action-accent tabular-nums">
+                      <AnimatedNumber value={kpis?.totalDefect ?? 0} />
+                    </p>
+                  </div>
+                </section>
+
+                {/* Main 2-Col Desktop Grid: Progres STP + Tugas Hari Ini (8) | Aktivitas & Pengingat (4) */}
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start min-w-0">
+                  <div className="space-y-5 min-w-0 lg:col-span-8">
+                    {/* Progres STP Card */}
                     {activeStp ? (
                       <section className="rounded-xl border border-border bg-surface p-5 shadow-card">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="font-mono text-sm font-semibold text-brand-dark">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                              Progres STP
+                            </p>
+                            <p className="mt-0.5 font-mono text-sm font-semibold text-brand-dark">
                               {activeStp.stpCode}
                             </p>
                             <p className="text-xs text-text-secondary">
-                              Periode {formatDate(activeStp.weekStartDate)} –{" "}
-                              {formatDate(activeStp.weekEndDate)} · {activeStp.totalPoints} poin bahan
+                              {formatDate(activeStp.weekStartDate)} –{" "}
+                              {formatDate(activeStp.weekEndDate)}
                             </p>
                           </div>
-                          <StatusBadge status={activeStp.status} showDot />
+                          <span className="font-mono text-lg font-bold text-action-primary tabular-nums">
+                            {kpis?.weeklyProgressPct ?? 0}%
+                          </span>
                         </div>
 
-                        <div className="mt-4">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-text-secondary">Progres STP Mingguan</span>
-                            <span className="font-semibold text-text-primary tabular-nums">
-                              {progressPct}% ({kpis?.totalCompleted ?? 0}/{kpis?.totalTarget ?? 0} pcs)
-                            </span>
-                          </div>
-                          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-subtle">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: `${progressPct}%` }}
-                              transition={{ duration: 0.5, ease: STUDIO_EASE }}
-                              className="h-full rounded-full bg-action-primary"
-                            />
-                          </div>
+                        <p className="mt-3 text-xs font-medium text-text-primary">
+                          {kpis?.totalCompleted ?? 0} dari {kpis?.totalTarget ?? 0} unit diproses
+                        </p>
+                        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-subtle">
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${kpis?.weeklyProgressPct ?? 0}%` }}
+                            transition={{ duration: 0.5, ease: STUDIO_EASE }}
+                            className="h-full rounded-full bg-action-primary"
+                          />
                         </div>
-
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          <Button
-                            size="md"
-                            variant="primary"
-                            className="flex-1 sm:flex-none min-h-[44px]"
-                            onClick={() => openLogModal()}
-                          >
-                            <Plus className="h-4 w-4" />
-                            Catat Hasil Harian
-                          </Button>
-                          <Button
-                            size="md"
-                            variant="secondary"
-                            className="min-h-[44px]"
-                            onClick={() => setTab("qc")}
-                          >
-                            Buka Pemeriksaan QC
-                          </Button>
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+                          <span>{kpis?.totalCompleted ?? 0} berhasil diproduksi</span>
+                          <span>{totalRemaining} belum diproses</span>
                         </div>
                       </section>
                     ) : (
                       <EmptyState
                         icon={<Wrench className="h-5 w-5" />}
                         title="Belum ada STP Lini 1 aktif"
-                        description="Tunggu Admin Operasional menerbitkan STP mingguan untuk mulai mencatat produksi."
+                        description="Tunggu Admin Operasional menerbitkan STP mingguan."
                       />
                     )}
 
+                    {/* Tugas Hari Ini Card */}
                     {activeStp && (
-                      <section>
-                        <div className="mb-3 flex items-center justify-between">
-                          <h2 className="text-sm font-semibold text-text-primary">
-                            Tugas Komponen Aktif ({activeStp.items.length})
-                          </h2>
+                      <section className="rounded-xl border border-border bg-surface shadow-card overflow-hidden">
+                        <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
+                          <div>
+                            <h3 className="text-sm font-semibold text-text-primary">
+                              Tugas hari ini
+                            </h3>
+                            <p className="text-xs text-text-secondary">
+                              Ketuk komponen untuk membuka Detail STP Harian.
+                            </p>
+                          </div>
                           <button
                             type="button"
                             onClick={() => setTab("stp")}
                             className="text-xs font-semibold text-action-primary hover:underline"
                           >
-                            Lihat Jadwal 4 Tahap
+                            Buka STP
                           </button>
                         </div>
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+
+                        <div className="divide-y divide-border">
                           {activeStp.items.map((item) => {
-                            const pct =
-                              item.targetQty > 0
-                                ? Math.min(100, Math.round((item.completedQty / item.targetQty) * 100))
-                                : 0;
+                            const sisa = Math.max(0, item.targetQty - item.completedQty);
+                            const badgeLabel =
+                              item.qcStatus === "REWORK"
+                                ? "Perlu tindak lanjut"
+                                : item.qcStatus === "LOLOS"
+                                  ? "Lolos QC"
+                                  : "Menunggu QC";
                             return (
-                              <div
+                              <button
                                 key={item.id}
-                                className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-card"
+                                type="button"
+                                onClick={() => openStpItemDetail(item)}
+                                className="flex min-h-[64px] w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-canvas transition-colors"
                               >
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="min-w-0">
-                                    <p className="truncate text-sm font-semibold text-text-primary">
-                                      {item.componentName}
-                                    </p>
-                                    <p className="mt-0.5 font-mono text-xs text-text-secondary">
-                                      {item.componentSku} · Tahap {item.operatorStage} ·{" "}
-                                      {item.pointsPerPcs} pt/pcs
-                                    </p>
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-mono text-xs font-semibold text-brand-dark">
+                                      {item.componentSku}
+                                    </span>
+                                    <StatusBadge status={item.qcStatus} label={badgeLabel} />
                                   </div>
-                                  <StatusBadge status={item.qcStatus} />
+                                  <p className="mt-1 truncate text-sm font-medium text-text-primary">
+                                    {item.componentName}
+                                  </p>
+                                  <p className="mt-0.5 font-mono text-xs text-text-secondary">
+                                    Target {item.targetQty} · Hasil {item.completedQty} · Sisa{" "}
+                                    {sisa}
+                                  </p>
                                 </div>
-                                <div className="mt-3 flex items-center justify-between gap-3 text-xs">
-                                  <div className="flex-1">
-                                    <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
-                                      <div
-                                        className="h-full rounded-full bg-action-primary"
-                                        style={{ width: `${pct}%` }}
-                                      />
-                                    </div>
-                                  </div>
-                                  <span className="shrink-0 font-mono text-xs text-text-secondary tabular-nums">
-                                    {item.completedQty}/{item.targetQty}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={item.completedQty >= item.targetQty}
-                                    onClick={() => openLogModal(item)}
-                                    className="min-h-[36px] shrink-0 rounded-md border border-border-input bg-canvas px-3 text-xs font-medium text-text-primary hover:bg-subtle disabled:opacity-50"
-                                  >
-                                    + Catat
-                                  </button>
-                                </div>
-                              </div>
+                                <ChevronRight className="h-4 w-4 shrink-0 text-text-secondary" />
+                              </button>
                             );
                           })}
                         </div>
                       </section>
                     )}
-                  </>
-                )}
+                  </div>
 
-                {/* ==================== TAB 2: STP & KALENDER SENIN-JUMAT ==================== */}
-                {tab === "stp" && (
-                  <>
-                    <section className="rounded-xl border border-border bg-surface p-5 shadow-card">
-                      <div className="mb-3 flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-                          <Calendar className="h-4 w-4 text-action-primary" />
-                          Kalender Kerja Senin – Jumat
-                        </div>
-                        {activeStp && (
-                          <span className="font-mono text-xs text-text-secondary">
-                            {activeStp.totalPoints} poin
+                  {/* Aktivitas dan Pengingat Card */}
+                  <aside className="min-w-0 lg:col-span-4 rounded-xl border border-border bg-surface shadow-card overflow-hidden">
+                    <div className="border-b border-border px-4 py-3.5">
+                      <h3 className="text-sm font-semibold text-text-primary">
+                        Aktivitas dan pengingat
+                      </h3>
+                      <p className="text-xs text-text-secondary">
+                        Catatan terbaru tim Lini 1 hari ini.
+                      </p>
+                    </div>
+                    <div className="divide-y divide-border">
+                      {(kpis?.lowStockCount ?? 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setTab("stok")}
+                          className="flex w-full items-start gap-3 bg-[#FBF8F3] px-4 py-3 text-left hover:bg-[#FBF1E3]"
+                        >
+                          <span className="font-mono text-xs font-semibold text-[#6C4212] shrink-0">
+                            INFO
                           </span>
-                        )}
+                          <div className="min-w-0 text-xs">
+                            <p className="font-semibold text-[#6C4212]">
+                              {kpis?.lowStockCount} bahan baku menipis
+                            </p>
+                            <p className="text-text-secondary">
+                              Cek stok & ajukan pengadaan sebelum akhir hari.
+                            </p>
+                          </div>
+                        </button>
+                      )}
+                      {(data?.activityLogs ?? []).slice(0, 6).map((act) => (
+                        <div key={act.id} className="flex items-start gap-3 px-4 py-3 text-xs">
+                          <span className="font-mono font-semibold text-action-primary shrink-0">
+                            {formatTimeShort(act.createdAt)}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-text-primary">
+                              {act.action} {act.targetCode ? `· ${act.targetCode}` : ""}
+                            </p>
+                            <p className="text-text-secondary">
+                              {act.actorName}
+                              {act.details ? ` — ${act.details}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                      {(data?.activityLogs.length ?? 0) === 0 && (
+                        <p className="px-4 py-5 text-xs text-text-secondary">
+                          Belum ada aktivitas produksi tercatat.
+                        </p>
+                      )}
+                    </div>
+                  </aside>
+                </div>
+              </>
+            )}
+
+            {/* ==================== TAB 2: STP PRODUKSI (L1 02, 02a, 03, 03a, 04, 05, 05a) ==================== */}
+            {tab === "stp" && (
+              <>
+                {/* L1 02: Main STP Produksi + Interactive Monthly Calendar */}
+                {stpView === "main" && (
+                  <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start min-w-0">
+                    <div className="space-y-4 min-w-0 lg:col-span-7">
+                      {activeStp ? (
+                        <>
+                          {/* Active STP Summary */}
+                          <section className="rounded-xl border border-border bg-surface p-5 shadow-card">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="font-mono text-sm font-semibold text-brand-dark">
+                                  {activeStp.stpCode}
+                                </p>
+                                <p className="text-xs text-text-secondary">
+                                  {formatDate(activeStp.weekStartDate)} –{" "}
+                                  {formatDate(activeStp.weekEndDate)}
+                                </p>
+                              </div>
+                              <StatusBadge status={activeStp.status} showDot />
+                            </div>
+
+                            <div className="mt-4 grid grid-cols-3 gap-2.5 rounded-lg bg-canvas p-3 text-center text-xs">
+                              <div>
+                                <p className="text-text-secondary">Target</p>
+                                <p className="mt-0.5 font-mono text-base font-semibold text-text-primary">
+                                  {kpis?.totalTarget ?? 0}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-text-secondary">Hasil berhasil</p>
+                                <p className="mt-0.5 font-mono text-base font-semibold text-status-success">
+                                  {kpis?.totalCompleted ?? 0}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-text-secondary">Sisa diproses</p>
+                                <p className="mt-0.5 font-mono text-base font-semibold text-action-accent">
+                                  {totalRemaining}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-subtle">
+                              <div
+                                className="h-full rounded-full bg-action-primary"
+                                style={{ width: `${kpis?.weeklyProgressPct ?? 0}%` }}
+                              />
+                            </div>
+
+                            <div className="mt-4 flex flex-wrap gap-2">
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                onClick={() => setStpView("full")}
+                              >
+                                Lihat STP Lengkap
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setStpView("schedule")}
+                              >
+                                Jadwal Senin–Jumat
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setStpView("changes")}
+                              >
+                                Riwayat Perubahan STP
+                              </Button>
+                            </div>
+                          </section>
+
+                          {/* Interactive Monthly Calendar (Desember 2026 Sen–Min) */}
+                          <section className="rounded-xl border border-border bg-surface p-4 sm:p-5 shadow-card">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+                                <Calendar className="h-4 w-4 text-action-primary" />
+                                Desember 2026
+                              </div>
+                              <div className="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
+                                <span className="inline-flex items-center gap-1">
+                                  <span className="h-2 w-2 rounded-full bg-status-success" />
+                                  Selesai
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                  <span className="h-2 w-2 rounded-full bg-action-primary" />
+                                  Berjalan
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                  <span className="h-2 w-2 rounded-full bg-border-input" />
+                                  Belum
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-text-secondary mb-1.5">
+                              {WEEKDAY_HEADERS.map((h) => (
+                                <div key={h} className="py-1">
+                                  {h}
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className="grid grid-cols-7 gap-1">
+                              {DEC_2026_CALENDAR.map((cell, idx) => {
+                                if (!cell.day) {
+                                  return <div key={`empty-${idx}`} className="h-10" />;
+                                }
+                                const isStpWeek = cell.day >= 21 && cell.day <= 25;
+                                const isDoneDay = cell.day === 21 || cell.day === 22;
+                                const isSelected = cell.day === selectedCalDay;
+                                return (
+                                  <button
+                                    key={cell.day}
+                                    type="button"
+                                    disabled={!cell.weekday}
+                                    onClick={() => {
+                                      setSelectedCalDay(cell.day!);
+                                      if (cell.weekday) setSelectedDayName(cell.weekday);
+                                    }}
+                                    className={cn(
+                                      "flex h-11 flex-col items-center justify-center rounded-lg border text-xs font-medium transition-colors",
+                                      isSelected
+                                        ? "border-action-primary bg-action-primary text-white font-semibold"
+                                        : isStpWeek
+                                          ? "border-action-primary/35 bg-[#F4F9F9] text-text-primary hover:bg-subtle"
+                                          : "border-transparent bg-canvas text-text-secondary hover:bg-subtle disabled:opacity-40"
+                                    )}
+                                  >
+                                    <span>{cell.day}</span>
+                                    {isStpWeek && (
+                                      <span
+                                        className={cn(
+                                          "mt-0.5 h-1.5 w-1.5 rounded-full",
+                                          isSelected
+                                            ? "bg-white"
+                                            : isDoneDay
+                                              ? "bg-status-success"
+                                              : cell.day === 23
+                                                ? "bg-action-primary"
+                                                : "bg-border-input"
+                                        )}
+                                      />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </section>
+                        </>
+                      ) : (
+                        <EmptyState
+                          title="Belum ada STP aktif"
+                          description="STP mingguan akan tampil di kalender kerja ini."
+                        />
+                      )}
+                    </div>
+
+                    {/* Selected Day's Task List */}
+                    <section className="min-w-0 lg:col-span-5 rounded-xl border border-border bg-surface shadow-card overflow-hidden">
+                      <div className="border-b border-border px-4 py-3.5">
+                        <p className="text-xs font-medium text-text-secondary">
+                          Tugas {selectedDayName}, {selectedCalDay} Des 2026
+                        </p>
+                        <h3 className="text-sm font-semibold text-text-primary">
+                          Daftar Komponen STP Harian
+                        </h3>
                       </div>
-                      <div className="grid grid-cols-5 gap-1.5 sm:gap-2 min-w-0">
-                        {DAYS.map((day) => {
-                          const dayLogs =
-                            activeStp?.dailyLogs.filter((l) => l.dayOfWeek === day) ?? [];
-                          const dayQty = dayLogs.reduce((acc, l) => acc + l.qtyDone, 0);
+                      <div className="divide-y divide-border">
+                        {(activeStp?.items ?? []).map((item) => {
+                          const sisa = Math.max(0, item.targetQty - item.completedQty);
                           return (
                             <button
-                              key={day}
+                              key={item.id}
                               type="button"
-                              onClick={() => setSelectedDay(day)}
-                              className={cn(
-                                "min-w-0 flex min-h-[60px] flex-col items-center justify-center rounded-lg border px-1 sm:px-2 py-2 text-center transition-colors",
-                                selectedDay === day
-                                  ? "border-action-primary bg-action-primary text-white"
-                                  : "border-border-input bg-canvas text-text-primary hover:bg-subtle"
-                              )}
+                              onClick={() => openStpItemDetail(item)}
+                              className="flex min-h-[60px] w-full items-center justify-between gap-2 px-4 py-3 text-left hover:bg-canvas"
                             >
-                              <span className="text-xs font-semibold">{day.slice(0, 3)}</span>
-                              <span
-                                className={cn(
-                                  "mt-0.5 font-mono text-xs truncate max-w-full",
-                                  selectedDay === day ? "text-white" : "text-text-secondary"
-                                )}
-                              >
-                                {dayQty}
-                              </span>
+                              <div className="min-w-0">
+                                <p className="font-mono text-xs font-semibold text-brand-dark">
+                                  {item.componentSku} · Tahap {item.operatorStage}
+                                </p>
+                                <p className="truncate text-sm font-medium text-text-primary">
+                                  {item.componentName}
+                                </p>
+                                <p className="font-mono text-xs text-text-secondary">
+                                  Target {item.targetQty} · Hasil {item.completedQty} · Sisa {sisa}
+                                </p>
+                              </div>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-text-secondary" />
                             </button>
                           );
                         })}
                       </div>
                     </section>
-
-                    {activeStp ? (
-                      <section className="space-y-4">
-                        <div className="flex items-center justify-between">
-                          <h2 className="text-sm font-semibold text-text-primary">
-                            Target 4 Operator Lini 1 · {selectedDay}
-                          </h2>
-                          <Button size="sm" onClick={() => openLogModal()}>
-                            <Plus className="h-3.5 w-3.5" />
-                            Input Harian
-                          </Button>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                          {[1, 2, 3, 4].map((stage) => {
-                            const stageItems = activeStp.items.filter(
-                              (i) => i.operatorStage === stage
-                            );
-                            const meta = STAGE_LABELS[stage];
-                            return (
-                              <div
-                                key={stage}
-                                className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-card"
-                              >
-                                <div className="mb-3 border-b border-border pb-2.5">
-                                  <p className="text-xs font-semibold text-brand-dark">
-                                    {meta.title}
-                                  </p>
-                                  <p className="text-xs text-text-secondary">{meta.role}</p>
-                                </div>
-                                {stageItems.length > 0 ? (
-                                  <div className="space-y-2.5">
-                                    {stageItems.map((item) => (
-                                      <div
-                                        key={item.id}
-                                        className="flex items-center justify-between gap-2"
-                                      >
-                                        <div className="min-w-0">
-                                          <p className="truncate text-xs font-medium text-text-primary">
-                                            {item.componentName}
-                                          </p>
-                                          <p className="font-mono text-xs text-text-secondary">
-                                            {item.componentSku} · {item.completedQty}/{item.targetQty} pcs
-                                          </p>
-                                        </div>
-                                        <Button
-                                          size="sm"
-                                          variant="secondary"
-                                          disabled={item.completedQty >= item.targetQty}
-                                          className="min-h-[38px] shrink-0"
-                                          onClick={() => openLogModal(item)}
-                                        >
-                                          Catat
-                                        </Button>
-                                      </div>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <p className="text-xs text-text-secondary">
-                                    Belum ada target khusus di tahap ini pada STP aktif.
-                                  </p>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </section>
-                    ) : (
-                      <EmptyState
-                        title="Tidak ada STP aktif"
-                        description="STP mingguan yang diterbitkan Admin Operasional akan muncul di sini."
-                      />
-                    )}
-                  </>
+                  </div>
                 )}
 
-                {/* ==================== TAB 3: QC & REWORK (PARSIAL) ==================== */}
-                {tab === "qc" && (
-                  <section className="space-y-4">
-                    <div className="rounded-xl border border-border bg-surface p-4 shadow-card">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-                        <ClipboardCheck className="h-4 w-4 text-action-primary" />
-                        Pemeriksaan QC & Rework Lini 1
+                {/* L1 04: Detail STP Harian */}
+                {stpView === "detail" && selectedStpItem && (
+                  <div className="space-y-4">
+                    <SubBackBar
+                      title="Detail STP Harian"
+                      onBack={() => setStpView("main")}
+                      right={
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setStpView("report_history")}
+                        >
+                          Riwayat Harian
+                        </Button>
+                      }
+                    />
+
+                    <div className="rounded-xl border border-border bg-surface p-5 shadow-card space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="font-mono text-xs font-semibold text-brand-dark">
+                            {selectedStpItem.componentSku} · {STAGE_NAMES[selectedStpItem.operatorStage]}
+                          </p>
+                          <h3 className="mt-1 text-base font-semibold text-text-primary">
+                            {selectedStpItem.componentName}
+                          </h3>
+                        </div>
+                        <StatusBadge status={selectedStpItem.qcStatus} showDot />
                       </div>
-                      <p className="mt-1 text-xs text-text-secondary">
-                        Catat jumlah Lolos, Rework, atau Gagal per komponen. Jumlah Lolos otomatis menambah stok setengah jadi.
-                      </p>
-                    </div>
 
-                    {activeStp && activeStp.items.length > 0 ? (
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        {activeStp.items.map((item) => (
-                          <div
-                            key={item.id}
-                            className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-card"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-text-primary">
-                                  {item.componentName}
-                                </p>
-                                <p className="font-mono text-xs text-text-secondary">
-                                  {item.componentSku} · Tahap {item.operatorStage}
-                                </p>
-                              </div>
-                              <StatusBadge status={item.qcStatus} showDot />
-                            </div>
-
-                            <div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-canvas px-3 py-2 text-center">
-                              <div>
-                                <p className="text-xs text-text-secondary">Selesai</p>
-                                <p className="font-mono text-xs font-semibold text-text-primary">
-                                  {item.completedQty}/{item.targetQty}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-xs text-text-secondary">Lolos QC</p>
-                                <p className="font-mono text-xs font-semibold text-status-success">
-                                  {item.qcPassedQty}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-xs text-text-secondary">Rework/Gagal</p>
-                                <p className="font-mono text-xs font-semibold text-action-accent">
-                                  {item.defectQty}
-                                </p>
-                              </div>
-                            </div>
-
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              className="mt-3 w-full min-h-[42px]"
-                              onClick={() => openQcModal(item)}
-                            >
-                              <CheckCircle2 className="h-4 w-4" />
-                              Catat Hasil QC Parsial
-                            </Button>
-                          </div>
-                        ))}
+                      <div className="grid grid-cols-3 gap-2.5 rounded-lg bg-canvas p-3 text-center text-xs">
+                        <div>
+                          <p className="text-text-secondary">Target</p>
+                          <p className="mt-0.5 font-mono text-base font-semibold text-text-primary">
+                            {selectedStpItem.targetQty}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-text-secondary">Hasil</p>
+                          <p className="mt-0.5 font-mono text-base font-semibold text-action-primary">
+                            {selectedStpItem.completedQty}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-text-secondary">Sisa</p>
+                          <p className="mt-0.5 font-mono text-base font-semibold text-action-accent">
+                            {Math.max(0, selectedStpItem.targetQty - selectedStpItem.completedQty)}
+                          </p>
+                        </div>
                       </div>
-                    ) : (
-                      <EmptyState
-                        title="Belum ada komponen untuk QC"
-                        description="Komponen dari STP mingguan aktif akan muncul di sini."
-                      />
-                    )}
-                  </section>
-                )}
 
-                {/* ==================== TAB 4: STOK BAHAN BAKU & PENGADAAN ==================== */}
-                {tab === "stok" && (
-                  <div className="space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h2 className="text-sm font-semibold text-text-primary">
-                          Stok Bahan Baku Lini 1
-                        </h2>
-                        <p className="text-xs text-text-secondary">
-                          Konversi standar 1 poin = 30 x 30 cm · Kirim Laporan Persediaan (LS-L1) untuk selisih fisik.
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-subtle">
+                        <div
+                          className="h-full rounded-full bg-action-primary"
+                          style={{
+                            width: `${
+                              selectedStpItem.targetQty > 0
+                                ? Math.min(
+                                    100,
+                                    Math.round(
+                                      (selectedStpItem.completedQty / selectedStpItem.targetQty) *
+                                        100
+                                    )
+                                  )
+                                : 0
+                            }%`,
+                          }}
+                        />
+                      </div>
+
+                      <div className="rounded-lg border border-border bg-canvas p-3.5 text-xs space-y-1">
+                        <p className="font-semibold text-text-primary">Status QC Komponen</p>
+                        <p className="text-text-secondary">
+                          Lolos QC:{" "}
+                          <strong className="text-status-success">
+                            {selectedStpItem.qcPassedQty} pcs
+                          </strong>{" "}
+                          · Rework/Gagal:{" "}
+                          <strong className="text-action-accent">
+                            {selectedStpItem.defectQty} pcs
+                          </strong>{" "}
+                          · Poin: {selectedStpItem.pointsPerPcs} pt/pcs
                         </p>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="accent"
-                        className="min-h-[40px]"
-                        onClick={() => {
-                          setProcMaterialId(data?.materials[0]?.id ?? "");
-                          setProcModalOpen(true);
-                        }}
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        Ajukan Pengadaan
-                      </Button>
-                    </div>
 
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      {data?.materials.map((mat) => {
-                        const isLow = mat.stock <= mat.minStock;
-                        const totalPts = Math.round(mat.stock * mat.pointsPerUnit);
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          className="flex-1 min-h-[44px]"
+                          disabled={selectedStpItem.completedQty >= selectedStpItem.targetQty}
+                          onClick={() => openDailyReportForm(selectedStpItem)}
+                        >
+                          <FileText className="h-4 w-4" />
+                          Laporan Produksi Harian
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          className="min-h-[44px]"
+                          onClick={() => {
+                            setTab("qc");
+                            openQcDetail(selectedStpItem);
+                          }}
+                        >
+                          Buka Detail QC
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* L1 05: Laporan Produksi Harian */}
+                {stpView === "report" && selectedStpItem && (
+                  <div className="space-y-4">
+                    <SubBackBar
+                      title="Laporan Produksi Harian"
+                      onBack={() => setStpView("detail")}
+                      right={
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setStpView("report_history")}
+                        >
+                          Riwayat
+                        </Button>
+                      }
+                    />
+                    <div className="rounded-xl border border-border bg-surface p-5 shadow-card space-y-4">
+                      <div>
+                        <p className="font-mono text-xs font-semibold text-brand-dark">
+                          {selectedStpItem.componentSku} · {selectedDayName}
+                        </p>
+                        <p className="text-sm font-semibold text-text-primary">
+                          {selectedStpItem.componentName}
+                        </p>
+                        <p className="text-xs text-text-secondary">
+                          Sisa target STP:{" "}
+                          {Math.max(0, selectedStpItem.targetQty - selectedStpItem.completedQty)}{" "}
+                          pcs
+                        </p>
+                      </div>
+
+                      <Select
+                        label="Operator Pelaksana"
+                        value={repEmployeeId}
+                        onChange={(e) => setRepEmployeeId(e.target.value)}
+                      >
+                        {(data?.employees ?? []).map((emp) => (
+                          <option key={emp.id} value={emp.id}>
+                            {emp.name} ({emp.position})
+                          </option>
+                        ))}
+                      </Select>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input
+                          label="Jumlah Hasil Selesai (pcs)"
+                          type="number"
+                          min={0}
+                          max={Math.max(
+                            0,
+                            selectedStpItem.targetQty - selectedStpItem.completedQty
+                          )}
+                          value={repQtyDone}
+                          onChange={(e) => setRepQtyDone(e.target.value)}
+                          required
+                        />
+                        <Input
+                          label="Cacat / Perlu Rework (pcs)"
+                          type="number"
+                          min={0}
+                          value={repQtyDefect}
+                          onChange={(e) => setRepQtyDefect(e.target.value)}
+                        />
+                      </div>
+
+                      <Textarea
+                        label="Kendala / Catatan Produksi"
+                        placeholder="Contoh: Pemotongan selesai rapi, menunggu pengamplasan"
+                        value={repNotes}
+                        onChange={(e) => setRepNotes(e.target.value)}
+                      />
+
+                      <div className="grid grid-cols-2 gap-2.5 pt-2">
+                        <Button
+                          variant="secondary"
+                          className="min-h-[44px]"
+                          onClick={() => void handleSubmitDailyReport(true)}
+                        >
+                          Simpan Draft
+                        </Button>
+                        <Button
+                          variant="primary"
+                          className="min-h-[44px]"
+                          loading={submitting}
+                          onClick={() => void handleSubmitDailyReport(false)}
+                        >
+                          Kirim Laporan
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* L1 05a: Riwayat Produksi Harian */}
+                {stpView === "report_history" && (
+                  <div className="space-y-4">
+                    <SubBackBar
+                      title="Riwayat Produksi Harian"
+                      onBack={() => setStpView("detail")}
+                    />
+                    <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-card">
+                      {(data?.recentLogs ?? []).length > 0 ? (
+                        data!.recentLogs.map((log) => (
+                          <div key={log.id} className="px-4 py-3 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-semibold text-text-primary">
+                                {log.operatorName} · {log.stpItem?.componentName ?? "Komponen"}
+                              </p>
+                              <span className="font-mono font-semibold text-status-success">
+                                +{log.qtyDone} pcs
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-text-secondary">
+                              {log.dayOfWeek} · {formatDateTime(log.logDate)}
+                              {log.qtyDefect > 0 ? ` · Rework ${log.qtyDefect} pcs` : ""}
+                              {log.notes ? ` · ${log.notes}` : ""}
+                            </p>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="p-4">
+                          <EmptyState
+                            title="Belum ada riwayat produksi harian"
+                            description="Kirim Laporan Produksi Harian untuk mencatat progres di sini."
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* L1 03: Lihat STP Lengkap */}
+                {stpView === "full" && activeStp && (
+                  <div className="space-y-4">
+                    <SubBackBar title="STP Lengkap" onBack={() => setStpView("main")} />
+                    <div className="rounded-xl border border-border bg-surface p-5 shadow-card space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-sm font-semibold text-brand-dark">
+                          {activeStp.stpCode}
+                        </span>
+                        <StatusBadge status={activeStp.status} showDot />
+                      </div>
+                      <p className="text-xs text-text-secondary">
+                        Periode {formatDate(activeStp.weekStartDate)} –{" "}
+                        {formatDate(activeStp.weekEndDate)} · Total {activeStp.totalPoints} poin
+                      </p>
+                      <div className="divide-y divide-border border-t border-border">
+                        {activeStp.items.map((it) => (
+                          <button
+                            key={it.id}
+                            type="button"
+                            onClick={() => openStpItemDetail(it)}
+                            className="flex w-full items-center justify-between gap-2 py-3 text-left text-xs hover:bg-canvas"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-mono font-semibold text-brand-dark">
+                                {it.componentSku} · Tahap {it.operatorStage}
+                              </p>
+                              <p className="text-sm font-medium text-text-primary">
+                                {it.componentName}
+                              </p>
+                            </div>
+                            <span className="font-mono font-semibold text-text-primary shrink-0">
+                              {it.completedQty}/{it.targetQty}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* L1 02a: Jadwal Senin–Jumat */}
+                {stpView === "schedule" && activeStp && (
+                  <div className="space-y-4">
+                    <SubBackBar title="Jadwal Senin–Jumat" onBack={() => setStpView("main")} />
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
+                      {DAYS.map((day) => {
+                        const logs = activeStp.dailyLogs.filter((l) => l.dayOfWeek === day);
+                        const qty = logs.reduce((acc, l) => acc + l.qtyDone, 0);
                         return (
                           <div
-                            key={mat.id}
-                            className={cn(
-                              "min-w-0 rounded-xl border bg-surface p-4 shadow-card",
-                              isLow ? "border-[#E3C29B] bg-[#FBF8F3]" : "border-border"
-                            )}
+                            key={day}
+                            className="rounded-xl border border-border bg-surface p-4 shadow-card"
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-text-primary">
-                                  {mat.name}
-                                </p>
-                                <p className="font-mono text-xs text-text-secondary">
-                                  {mat.sku} · {formatNumber(totalPts)} poin
-                                </p>
-                              </div>
-                              {isLow ? (
-                                <StatusBadge status="MENDESAK" label="Menipis" />
-                              ) : (
-                                <StatusBadge status="LOLOS" label="Aman" />
-                              )}
-                            </div>
-                            <div className="mt-3 flex items-center justify-between gap-2">
-                              <div className="text-xs text-text-secondary">
-                                Stok:{" "}
-                                <span className="font-semibold text-text-primary tabular-nums">
-                                  {mat.stock} {mat.unit}
-                                </span>{" "}
-                                (Min {mat.minStock})
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setStockModalMat(mat);
-                                  setPhysicalStock(String(mat.stock));
-                                  setStockNotes("");
-                                }}
-                                className="min-h-[36px] rounded-md border border-border-input bg-canvas px-3 text-xs font-medium text-text-primary hover:bg-subtle"
-                              >
-                                Lapor Fisik
-                              </button>
-                            </div>
+                            <p className="text-xs font-semibold text-brand-dark">{day}</p>
+                            <p className="mt-1 font-mono text-lg font-semibold text-action-primary">
+                              {qty} pcs
+                            </p>
+                            <p className="mt-0.5 text-xs text-text-secondary">
+                              {logs.length} laporan harian
+                            </p>
                           </div>
                         );
                       })}
                     </div>
-
-                    <section>
-                      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                        Riwayat Pengajuan Pengadaan
-                      </h3>
-                      {data?.procurements && data.procurements.length > 0 ? (
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                          {data.procurements.map((pr) => (
-                            <div
-                              key={pr.id}
-                              className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-card"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono text-xs font-semibold text-brand-dark">
-                                  {pr.requestCode}
-                                </span>
-                                <StatusBadge status={pr.status} />
-                              </div>
-                              <p className="mt-1.5 text-sm font-medium text-text-primary">
-                                {pr.material.name} ({pr.qtyRequested} {pr.material.unit})
-                              </p>
-                              <p className="mt-0.5 text-xs text-text-secondary">
-                                {pr.reason ?? "Stok menipis"}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <EmptyState
-                          icon={<Package className="h-5 w-5" />}
-                          title="Belum ada pengajuan pengadaan"
-                          description="Ajukan pengadaan bahan baku saat stok mendekati batas minimum."
-                        />
-                      )}
-                    </section>
                   </div>
                 )}
 
-                {/* ==================== TAB 5: LAINNYA (PRODUK, PO, LS-L1, ABSENSI, AKTIVITAS, ARSIP) ==================== */}
-                {tab === "lainnya" && (
+                {/* L1 03a: Riwayat Perubahan STP */}
+                {stpView === "changes" && (
                   <div className="space-y-4">
-                    <div className="w-full max-w-full overflow-x-auto pb-0.5">
-                      <Tabs
-                        layoutId="lini1-more-tabs"
-                        activeId={moreSub}
-                        onChange={(id) => setMoreSub(id as Lini1MoreSub)}
-                        items={[
-                          { id: "produk", label: "Produk Referensi" },
-                          { id: "po", label: "Penerimaan PO" },
-                          { id: "persediaan", label: "Laporan LS-L1" },
-                          { id: "absensi", label: "Absensi" },
-                          { id: "aktivitas", label: "Riwayat Aktivitas" },
-                          { id: "arsip", label: "Arsip STP" },
-                        ]}
-                      />
+                    <SubBackBar
+                      title="Riwayat Perubahan STP"
+                      onBack={() => setStpView("main")}
+                    />
+                    <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-card">
+                      {(data?.stps ?? []).map((s) => (
+                        <div key={s.id} className="px-4 py-3.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-brand-dark">
+                              {s.stpCode}
+                            </span>
+                            <StatusBadge status={s.status} />
+                          </div>
+                          <p className="mt-1 text-text-secondary">
+                            {formatDate(s.weekStartDate)} – {formatDate(s.weekEndDate)} ·{" "}
+                            {s.items.length} komponen · {s.totalPoints} poin
+                          </p>
+                          {s.notes && <p className="mt-1 text-text-primary">{s.notes}</p>}
+                        </div>
+                      ))}
                     </div>
-
-                    {moreSub === "produk" && (
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        {(data?.products ?? []).map((p) => (
-                          <div
-                            key={p.id}
-                            className="rounded-xl border border-border bg-surface p-4 shadow-card"
-                          >
-                            <p className="font-mono text-xs font-semibold text-brand-dark">
-                              {p.sku}
-                            </p>
-                            <p className="mt-0.5 text-sm font-semibold text-text-primary">
-                              {p.name}
-                            </p>
-                            <p className="text-xs text-text-secondary">
-                              {p.category} · {p.type}
-                              {p.size ? ` · ${p.size}` : ""}
-                            </p>
-                            {p.bomItems.length > 0 && (
-                              <div className="mt-2 border-t border-border pt-2 space-y-1">
-                                {p.bomItems.map((b, idx) => (
-                                  <p key={idx} className="font-mono text-xs text-text-secondary">
-                                    T{b.stage} {b.componentSku} ({b.pointsRequired} pt)
-                                  </p>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {moreSub === "po" && (
-                      <div className="space-y-3">
-                        {data?.purchaseOrders && data.purchaseOrders.length > 0 ? (
-                          data.purchaseOrders.map((po) => (
-                            <div
-                              key={po.id}
-                              className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 shadow-card sm:flex-row sm:items-center sm:justify-between"
-                            >
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-mono text-xs font-semibold text-brand-dark">
-                                    {po.poCode}
-                                  </span>
-                                  <StatusBadge status={po.status} showDot />
-                                </div>
-                                <p className="mt-1 text-sm font-semibold text-text-primary">
-                                  {po.procurement?.material.name ?? po.supplierName}
-                                </p>
-                                <p className="text-xs text-text-secondary">
-                                  {po.supplierName} ·{" "}
-                                  {po.procurement?.qtyRequested ?? 0}{" "}
-                                  {po.procurement?.material.unit ?? "unit"}
-                                </p>
-                              </div>
-                              {po.status !== "SELESAI" && po.status !== "DIBATALKAN" && (
-                                <Button
-                                  size="sm"
-                                  variant="primary"
-                                  onClick={() => {
-                                    setPoModal(po);
-                                    setPoGoodQty(String(po.procurement?.qtyRequested ?? 0));
-                                    setPoDamagedQty("0");
-                                    setPoDamageNotes("");
-                                  }}
-                                >
-                                  <PackageCheck className="h-4 w-4" />
-                                  Terima PO
-                                </Button>
-                              )}
-                            </div>
-                          ))
-                        ) : (
-                          <EmptyState
-                            title="Belum ada PO Lini 1"
-                            description="PO bahan baku yang dikirim supplier untuk Lini 1 akan muncul di sini."
-                          />
-                        )}
-                      </div>
-                    )}
-
-                    {moreSub === "persediaan" && (
-                      <div className="space-y-3">
-                        {data?.inventoryReports && data.inventoryReports.length > 0 ? (
-                          data.inventoryReports.map((rep) => (
-                            <div
-                              key={rep.id}
-                              className="rounded-xl border border-border bg-surface p-4 shadow-card"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono text-xs font-semibold text-brand-dark">
-                                  {rep.reportCode}
-                                </span>
-                                <StatusBadge status={rep.status} showDot />
-                              </div>
-                              <p className="mt-1.5 text-xs text-text-primary">{rep.notes}</p>
-                              <p className="mt-1 text-xs text-text-secondary">
-                                {rep.reporterName} · {formatDateTime(rep.createdAt)}
-                              </p>
-                            </div>
-                          ))
-                        ) : (
-                          <EmptyState
-                            icon={<FileText className="h-5 w-5" />}
-                            title="Belum ada Laporan Persediaan (LS-L1)"
-                            description="Gunakan tombol Lapor Fisik di menu Stok untuk mengirim laporan selisih stok."
-                          />
-                        )}
-                      </div>
-                    )}
-
-                    {moreSub === "absensi" && (
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        {data?.employees.map((emp) => {
-                          const currentStatus = emp.todayAttendance?.status ?? "";
-                          return (
-                            <div
-                              key={emp.id}
-                              className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-card"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <p className="truncate text-sm font-semibold text-text-primary">
-                                    {emp.name}
-                                  </p>
-                                  <p className="text-xs text-text-secondary">
-                                    {emp.position} · {emp.empCode}
-                                  </p>
-                                </div>
-                                {currentStatus ? (
-                                  <StatusBadge status={currentStatus} showDot />
-                                ) : (
-                                  <StatusBadge status="PENDING" label="Belum Absen" />
-                                )}
-                              </div>
-                              <div className="mt-3 grid grid-cols-4 gap-1.5">
-                                {(["HADIR", "TERLAMBAT", "IZIN", "SAKIT"] as const).map((st) => (
-                                  <button
-                                    key={st}
-                                    type="button"
-                                    disabled={busyId === emp.id}
-                                    onClick={() => void handleAttendance(emp.id, st)}
-                                    className={cn(
-                                      "min-h-[40px] rounded-md border text-xs font-medium transition-colors",
-                                      currentStatus === st
-                                        ? "border-action-primary bg-action-primary text-white font-semibold"
-                                        : "border-border-input bg-canvas text-text-primary hover:bg-subtle"
-                                    )}
-                                  >
-                                    {st === "TERLAMBAT"
-                                      ? "Telat"
-                                      : st[0] + st.slice(1).toLowerCase()}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {moreSub === "aktivitas" && (
-                      <div className="rounded-xl border border-border bg-surface p-5 shadow-card">
-                        {data?.activityLogs && data.activityLogs.length > 0 ? (
-                          <div className="divide-y divide-border">
-                            {data.activityLogs.map((a) => (
-                              <div key={a.id} className="py-3">
-                                <div className="flex items-center justify-between gap-2">
-                                  <p className="text-xs font-semibold text-text-primary">
-                                    {a.action} {a.targetCode ? `· ${a.targetCode}` : ""}
-                                  </p>
-                                  <span className="text-xs text-text-secondary">
-                                    {formatDateTime(a.createdAt)}
-                                  </span>
-                                </div>
-                                <p className="mt-0.5 text-xs text-text-secondary">
-                                  {a.actorName} {a.details ? `— ${a.details}` : ""}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <EmptyState
-                            icon={<History className="h-5 w-5" />}
-                            title="Belum ada log aktivitas"
-                            description="Setiap pencatatan produksi, QC, dan laporan stok akan terekam di sini."
-                          />
-                        )}
-                      </div>
-                    )}
-
-                    {moreSub === "arsip" && (
-                      <div className="space-y-3">
-                        {(data?.stps ?? []).map((stp) => (
-                          <div
-                            key={stp.id}
-                            className="rounded-xl border border-border bg-surface p-4 shadow-card"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-xs font-semibold text-brand-dark">
-                                {stp.stpCode}
-                              </span>
-                              <StatusBadge status={stp.status} showDot />
-                            </div>
-                            <p className="mt-1 text-xs text-text-secondary">
-                              {formatDate(stp.weekStartDate)} – {formatDate(stp.weekEndDate)} ·{" "}
-                              {stp.items.length} komponen · {stp.totalPoints} poin
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
+              </>
+            )}
 
-          {/* Right Context Rail */}
-          <aside className="hidden lg:block lg:col-span-4 min-w-0 max-w-full space-y-4">
-            <div className="rounded-xl border border-border bg-surface p-5 shadow-card">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-text-primary">
-                  Aktivitas Produksi Terbaru
-                </h2>
-                <span className="font-mono text-xs text-text-secondary">
-                  {data?.recentLogs.length ?? 0} log
-                </span>
-              </div>
-              {data?.recentLogs && data.recentLogs.length > 0 ? (
-                <div className="mt-3 divide-y divide-border border-t border-border">
-                  {data.recentLogs.slice(0, 5).map((log) => (
-                    <div key={log.id} className="py-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-xs font-semibold text-text-primary">
-                          {log.operatorName}
+            {/* ==================== TAB 3: QUALITY CONTROL (L1 06, 07, 07a) ==================== */}
+            {tab === "qc" && (
+              <>
+                {qcView === "main" && (
+                  <div className="space-y-4">
+                    {/* 4 QC KPI Tiles */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div className="rounded-xl border border-border bg-surface p-3.5 shadow-card">
+                        <p className="text-xs text-text-secondary">Diperiksa hari ini</p>
+                        <p className="mt-1 text-xl font-semibold text-text-primary tabular-nums">
+                          {(kpis?.qcLolosQty ?? 0) + (kpis?.totalDefect ?? 0)}
                         </p>
-                        <span className="shrink-0 font-mono text-xs font-semibold text-status-success">
-                          +{log.qtyDone} pcs
-                        </span>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-text-secondary">
-                        {log.stpItem?.componentName ?? "Komponen"} · {log.dayOfWeek}
-                      </p>
+                      <div className="rounded-xl border border-border bg-surface p-3.5 shadow-card">
+                        <p className="text-xs text-text-secondary">Lolos QC</p>
+                        <p className="mt-1 text-xl font-semibold text-status-success tabular-nums">
+                          {kpis?.qcLolosQty ?? 0}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-border bg-surface p-3.5 shadow-card">
+                        <p className="text-xs text-text-secondary">Gagal QC</p>
+                        <p className="mt-1 text-xl font-semibold text-status-danger tabular-nums">
+                          {kpis?.totalDefect ?? 0}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-border bg-surface p-3.5 shadow-card">
+                        <p className="text-xs text-text-secondary">Rework</p>
+                        <p className="mt-1 text-xl font-semibold text-action-accent tabular-nums">
+                          {kpis?.reworkCount ?? 0}
+                        </p>
+                      </div>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-3 text-xs text-text-secondary">
-                  Belum ada catatan produksi harian.
-                </p>
-              )}
-            </div>
 
-            <div className="rounded-xl border border-border bg-surface p-5 shadow-card">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-text-primary">
-                  Status Bahan Baku Lini 1
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProcMaterialId(data?.materials[0]?.id ?? "");
-                    setProcModalOpen(true);
-                  }}
-                  className="text-xs font-semibold text-action-accent hover:underline"
-                >
-                  + Ajukan PO
-                </button>
-              </div>
-              <div className="mt-3 divide-y divide-border border-t border-border">
-                {data?.materials.slice(0, 5).map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between gap-2 py-2.5 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-text-primary">{m.name}</p>
-                      <p className="font-mono text-xs text-text-secondary">{m.sku}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex gap-1.5">
+                        {(
+                          [
+                            { id: "ALL", label: "Semua" },
+                            { id: "PENDING", label: "Menunggu" },
+                            { id: "DONE", label: "Selesai" },
+                          ] as const
+                        ).map((f) => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setQcFilter(f.id)}
+                            className={cn(
+                              "min-h-[38px] rounded-md border px-3 text-xs font-medium",
+                              qcFilter === f.id
+                                ? "border-brand-dark bg-brand-dark text-white"
+                                : "border-border-input bg-surface text-text-secondary"
+                            )}
+                          >
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setQcView("history")}
+                      >
+                        <History className="h-3.5 w-3.5" />
+                        Riwayat QC
+                      </Button>
                     </div>
-                    <span
-                      className={cn(
-                        "shrink-0 font-mono font-semibold",
-                        m.stock <= m.minStock ? "text-status-danger" : "text-brand-dark"
+
+                    <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-card">
+                      {filteredQcItems.length > 0 ? (
+                        filteredQcItems.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => openQcDetail(item)}
+                            className="flex min-h-[64px] w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-canvas"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-xs font-semibold text-brand-dark">
+                                  {item.componentSku}
+                                </span>
+                                <StatusBadge status={item.qcStatus} showDot />
+                              </div>
+                              <p className="mt-1 truncate text-sm font-medium text-text-primary">
+                                {item.componentName}
+                              </p>
+                              <p className="font-mono text-xs text-text-secondary">
+                                Selesai {item.completedQty} · Lolos {item.qcPassedQty} · Rework{" "}
+                                {item.defectQty}
+                              </p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-text-secondary" />
+                          </button>
+                        ))
+                      ) : (
+                        <div className="p-4">
+                          <EmptyState
+                            icon={<ClipboardCheck className="h-5 w-5" />}
+                            title="Tidak ada komponen QC di filter ini"
+                            description="Pilih filter Semua untuk melihat seluruh komponen STP aktif."
+                          />
+                        </div>
                       )}
-                    >
-                      {m.stock} {m.unit}
-                    </span>
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          </aside>
-        </div>
+                )}
+
+                {/* L1 07: Detail QC */}
+                {qcView === "detail" && selectedQcItem && (
+                  <div className="space-y-4">
+                    <SubBackBar title="Detail QC Komponen" onBack={() => setQcView("main")} />
+                    <form
+                      onSubmit={handleSubmitQc}
+                      className="rounded-xl border border-border bg-surface p-5 shadow-card space-y-4"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-mono text-xs font-semibold text-brand-dark">
+                            {selectedQcItem.componentSku}
+                          </p>
+                          <h3 className="text-base font-semibold text-text-primary">
+                            {selectedQcItem.componentName}
+                          </h3>
+                          <p className="text-xs text-text-secondary">
+                            Tercatat selesai produksi: {selectedQcItem.completedQty} pcs
+                          </p>
+                        </div>
+                        <StatusBadge status={selectedQcItem.qcStatus} showDot />
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-3">
+                        <Input
+                          label="Lolos QC"
+                          type="number"
+                          min={0}
+                          max={selectedQcItem.completedQty}
+                          value={qcLolos}
+                          onChange={(e) => setQcLolos(e.target.value)}
+                          required
+                        />
+                        <Input
+                          label="Gagal QC"
+                          type="number"
+                          min={0}
+                          value={qcGagal}
+                          onChange={(e) => setQcGagal(e.target.value)}
+                        />
+                        <Input
+                          label="Rework"
+                          type="number"
+                          min={0}
+                          value={qcRework}
+                          onChange={(e) => setQcRework(e.target.value)}
+                        />
+                      </div>
+
+                      <Textarea
+                        label="Catatan QC"
+                        placeholder="Contoh: Permukaan cat rata, sudut frame presisi"
+                        value={qcNotes}
+                        onChange={(e) => setQcNotes(e.target.value)}
+                      />
+
+                      <Button
+                        type="submit"
+                        className="w-full min-h-[44px]"
+                        loading={submitting}
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        Simpan Hasil QC & Sinkronkan Stok
+                      </Button>
+                    </form>
+                  </div>
+                )}
+
+                {/* L1 07a: Riwayat QC */}
+                {qcView === "history" && (
+                  <div className="space-y-4">
+                    <SubBackBar title="Riwayat QC Lini 1" onBack={() => setQcView("main")} />
+                    <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-card">
+                      {(data?.activityLogs ?? [])
+                        .filter((a) => a.action.toLowerCase().includes("qc"))
+                        .map((a) => (
+                          <div key={a.id} className="px-4 py-3 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-semibold text-text-primary">
+                                {a.action} {a.targetCode ? `· ${a.targetCode}` : ""}
+                              </p>
+                              <span className="text-text-secondary">
+                                {formatDateTime(a.createdAt)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-text-secondary">{a.details}</p>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* ==================== TAB 4: STOK BAHAN BAKU (L1 12, 12a, 13, 14) ==================== */}
+            {tab === "stok" && (
+              <>
+                {stokView === "main" && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div className="rounded-xl border border-border bg-surface p-3.5 shadow-card">
+                        <p className="text-xs text-text-secondary">Total bahan</p>
+                        <p className="mt-1 text-xl font-semibold text-text-primary tabular-nums">
+                          {data?.materials.length ?? 0}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-border bg-surface p-3.5 shadow-card">
+                        <p className="text-xs text-text-secondary">Aman</p>
+                        <p className="mt-1 text-xl font-semibold text-status-success tabular-nums">
+                          {safeMaterialsCount}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-border bg-surface p-3.5 shadow-card">
+                        <p className="text-xs text-text-secondary">Menipis</p>
+                        <p className="mt-1 text-xl font-semibold text-action-accent tabular-nums">
+                          {thinMaterialsCount}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-border bg-surface p-3.5 shadow-card">
+                        <p className="text-xs text-text-secondary">Kritis / Habis</p>
+                        <p className="mt-1 text-xl font-semibold text-status-danger tabular-nums">
+                          {criticalMaterialsCount}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold text-text-primary">
+                        Daftar Bahan Baku Lini 1
+                      </h2>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setStokView("movements")}
+                      >
+                        <ArrowUpDown className="h-3.5 w-3.5" />
+                        Pergerakan Stok
+                      </Button>
+                    </div>
+
+                    <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-card">
+                      {(data?.materials ?? []).map((mat) => {
+                        const isCritical = mat.stock <= 0;
+                        const isThin = mat.stock > 0 && mat.stock <= mat.minStock;
+                        const pts = Math.round(mat.stock * mat.pointsPerUnit);
+                        return (
+                          <button
+                            key={mat.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedMaterialId(mat.id);
+                              setStokView("detail");
+                            }}
+                            className="flex min-h-[64px] w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-canvas"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-xs font-semibold text-brand-dark">
+                                  {mat.sku}
+                                </span>
+                                <StatusBadge
+                                  status={isCritical ? "REJECT" : isThin ? "MENDESAK" : "LOLOS"}
+                                  label={isCritical ? "Kritis" : isThin ? "Menipis" : "Aman"}
+                                />
+                              </div>
+                              <p className="mt-1 truncate text-sm font-medium text-text-primary">
+                                {mat.name}
+                              </p>
+                              <p className="font-mono text-xs text-text-secondary">
+                                Stok {mat.stock} {mat.unit} (Min {mat.minStock}) ·{" "}
+                                {formatNumber(pts)} poin
+                              </p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-text-secondary" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* L1 13: Detail Bahan Baku */}
+                {stokView === "detail" && selectedMaterial && (
+                  <div className="space-y-4">
+                    <SubBackBar
+                      title="Detail Bahan Baku"
+                      onBack={() => setStokView("main")}
+                    />
+                    <div className="rounded-xl border border-border bg-surface p-5 shadow-card space-y-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-mono text-xs font-semibold text-brand-dark">
+                            {selectedMaterial.sku}
+                          </p>
+                          <h3 className="text-base font-semibold text-text-primary">
+                            {selectedMaterial.name}
+                          </h3>
+                          <p className="text-xs text-text-secondary">
+                            Pemasok: {selectedMaterial.supplierName ?? "Pemasok Terdaftar"}
+                          </p>
+                        </div>
+                        <StatusBadge
+                          status={
+                            selectedMaterial.stock <= selectedMaterial.minStock
+                              ? "MENDESAK"
+                              : "LOLOS"
+                          }
+                          label={
+                            selectedMaterial.stock <= selectedMaterial.minStock
+                              ? "Menipis"
+                              : "Aman"
+                          }
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2.5 rounded-lg bg-canvas p-3 text-center text-xs">
+                        <div>
+                          <p className="text-text-secondary">Stok Aktual</p>
+                          <p className="mt-0.5 font-mono text-base font-semibold text-text-primary">
+                            {selectedMaterial.stock} {selectedMaterial.unit}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-text-secondary">Stok Minimum</p>
+                          <p className="mt-0.5 font-mono text-base font-semibold text-action-accent">
+                            {selectedMaterial.minStock} {selectedMaterial.unit}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-text-secondary">Kapasitas Poin</p>
+                          <p className="mt-0.5 font-mono text-base font-semibold text-action-primary">
+                            {formatNumber(
+                              Math.round(selectedMaterial.stock * selectedMaterial.pointsPerUnit)
+                            )}{" "}
+                            pt
+                          </p>
+                        </div>
+                      </div>
+
+                      <Button
+                        variant="accent"
+                        className="w-full min-h-[44px]"
+                        onClick={() => {
+                          setProcQty("10");
+                          setProcUrgency(
+                            selectedMaterial.stock <= selectedMaterial.minStock
+                              ? "MENDESAK"
+                              : "NORMAL"
+                          );
+                          setProcReason("");
+                          setStokView("procurement");
+                        }}
+                      >
+                        <Send className="h-4 w-4" />
+                        Ajukan Pengadaan
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* L1 14: Ajukan Pengadaan */}
+                {stokView === "procurement" && selectedMaterial && (
+                  <div className="space-y-4">
+                    <SubBackBar
+                      title="Ajukan Pengadaan Bahan"
+                      onBack={() => setStokView("detail")}
+                    />
+                    <form
+                      onSubmit={handleSubmitProcurement}
+                      className="rounded-xl border border-border bg-surface p-5 shadow-card space-y-3"
+                    >
+                      <p className="font-mono text-xs font-semibold text-brand-dark">
+                        {selectedMaterial.sku} · {selectedMaterial.name}
+                      </p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input
+                          label={`Jumlah (${selectedMaterial.unit})`}
+                          type="number"
+                          min={1}
+                          step="0.5"
+                          value={procQty}
+                          onChange={(e) => setProcQty(e.target.value)}
+                          required
+                        />
+                        <Select
+                          label="Prioritas"
+                          value={procUrgency}
+                          onChange={(e) => setProcUrgency(e.target.value)}
+                        >
+                          <option value="NORMAL">Normal</option>
+                          <option value="MENDESAK">Mendesak</option>
+                        </Select>
+                      </div>
+                      <Textarea
+                        label="Alasan Pengajuan"
+                        placeholder="Contoh: Stok menipis untuk target STP minggu depan"
+                        value={procReason}
+                        onChange={(e) => setProcReason(e.target.value)}
+                      />
+                      <Button
+                        type="submit"
+                        variant="accent"
+                        className="w-full min-h-[44px]"
+                        loading={submitting}
+                      >
+                        Kirim Pengajuan Pengadaan
+                      </Button>
+                    </form>
+                  </div>
+                )}
+
+                {/* L1 12a: Pergerakan Stok */}
+                {stokView === "movements" && (
+                  <div className="space-y-4">
+                    <SubBackBar
+                      title="Pergerakan Stok Lini 1"
+                      onBack={() => setStokView("main")}
+                    />
+                    <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-card">
+                      {(data?.recentLogs ?? []).map((log) => (
+                        <div key={log.id} className="px-4 py-3 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-semibold text-text-primary">
+                              Pemakaian Produksi · {log.stpItem?.componentSku ?? "SKU"}
+                            </p>
+                            <span className="font-mono font-semibold text-action-accent">
+                              -{log.pointsUsed} pt
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-text-secondary">
+                            {log.operatorName} ({log.qtyDone} pcs) · {formatDateTime(log.logDate)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* ==================== TAB 5: MENU LAINNYA ==================== */}
+            {tab === "lainnya" && data && (
+              <Lini1MoreView
+                data={data}
+                busyId={busyId}
+                onRefresh={fetchData}
+                onNotice={showNotice}
+                onError={setError}
+                onAttendance={handleAttendance}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       )}
-
-      {/* Modal: Form Laporan Produksi Harian */}
-      <Modal
-        open={logModalOpen}
-        onClose={() => setLogModalOpen(false)}
-        title="Laporan Produksi Harian"
-        description={`Catat hasil kerja operator untuk hari ${selectedDay} (tidak melebihi target STP).`}
-      >
-        <form onSubmit={handleSubmitLog} className="space-y-3">
-          <Select
-            label="Komponen STP"
-            value={logItemId}
-            onChange={(e) => setLogItemId(e.target.value)}
-            required
-          >
-            {activeStp?.items.map((it) => (
-              <option key={it.id} value={it.id}>
-                T{it.operatorStage} · {it.componentSku} — {it.componentName} ({it.completedQty}/
-                {it.targetQty})
-              </option>
-            ))}
-          </Select>
-
-          <Select
-            label="Operator Pelaksana"
-            value={logEmployeeId}
-            onChange={(e) => setLogEmployeeId(e.target.value)}
-          >
-            {(data?.employees ?? []).map((emp) => (
-              <option key={emp.id} value={emp.id}>
-                {emp.name} ({emp.position})
-              </option>
-            ))}
-          </Select>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Jumlah Selesai (pcs)"
-              type="number"
-              min={0}
-              value={logQtyDone}
-              onChange={(e) => setLogQtyDone(e.target.value)}
-              required
-            />
-            <Input
-              label="Cacat / Rework (pcs)"
-              type="number"
-              min={0}
-              value={logQtyDefect}
-              onChange={(e) => setLogQtyDefect(e.target.value)}
-            />
-          </div>
-
-          <Textarea
-            label="Catatan Produksi (opsional)"
-            placeholder="Contoh: Selesai potong & amplas halus"
-            value={logNotes}
-            onChange={(e) => setLogNotes(e.target.value)}
-          />
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setLogModalOpen(false)}>
-              Batal
-            </Button>
-            <Button type="submit" loading={submitting}>
-              Simpan Laporan
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: QC Parsial */}
-      <Modal
-        open={Boolean(qcModalItem)}
-        onClose={() => setQcModalItem(null)}
-        title="Catat Hasil QC Parsial"
-        description={
-          qcModalItem
-            ? `${qcModalItem.componentSku} · Selesai ${qcModalItem.completedQty} pcs`
-            : undefined
-        }
-      >
-        <form onSubmit={handleSubmitQc} className="space-y-3">
-          <div className="grid grid-cols-3 gap-3">
-            <Input
-              label="Lolos QC"
-              type="number"
-              min={0}
-              max={qcModalItem?.completedQty ?? 999}
-              value={qcLolos}
-              onChange={(e) => setQcLolos(e.target.value)}
-              required
-            />
-            <Input
-              label="Perlu Rework"
-              type="number"
-              min={0}
-              value={qcRework}
-              onChange={(e) => setQcRework(e.target.value)}
-            />
-            <Input
-              label="Gagal / Reject"
-              type="number"
-              min={0}
-              value={qcGagal}
-              onChange={(e) => setQcGagal(e.target.value)}
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setQcModalItem(null)}>
-              Batal
-            </Button>
-            <Button type="submit" loading={submitting}>
-              Simpan QC
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Pengajuan Pengadaan */}
-      <Modal
-        open={procModalOpen}
-        onClose={() => setProcModalOpen(false)}
-        title="Ajukan Pengadaan Bahan"
-        description="Permintaan diteruskan ke Admin Operasional untuk penerbitan PO."
-      >
-        <form onSubmit={handleSubmitProcurement} className="space-y-3">
-          <Select
-            label="Bahan Baku"
-            value={procMaterialId}
-            onChange={(e) => setProcMaterialId(e.target.value)}
-            required
-          >
-            {data?.materials.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.sku} — {m.name} (Sisa {m.stock} {m.unit})
-              </option>
-            ))}
-          </Select>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Jumlah Diajukan"
-              type="number"
-              min={1}
-              step="0.5"
-              value={procQty}
-              onChange={(e) => setProcQty(e.target.value)}
-              required
-            />
-            <Select
-              label="Prioritas"
-              value={procUrgency}
-              onChange={(e) => setProcUrgency(e.target.value)}
-            >
-              <option value="NORMAL">Normal</option>
-              <option value="MENDESAK">Mendesak</option>
-            </Select>
-          </div>
-
-          <Textarea
-            label="Alasan Pengajuan"
-            placeholder="Contoh: Stok MDF 6mm menipis untuk target minggu depan"
-            value={procReason}
-            onChange={(e) => setProcReason(e.target.value)}
-          />
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setProcModalOpen(false)}>
-              Batal
-            </Button>
-            <Button type="submit" variant="accent" loading={submitting}>
-              Kirim Pengajuan
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Laporan Persediaan Fisik (LS-L1) */}
-      <Modal
-        open={Boolean(stockModalMat)}
-        onClose={() => setStockModalMat(null)}
-        title="Kirim Laporan Persediaan Fisik (LS-L1)"
-        description={
-          stockModalMat
-            ? `${stockModalMat.sku} · Stok sistem: ${stockModalMat.stock} ${stockModalMat.unit}`
-            : undefined
-        }
-      >
-        <form onSubmit={handleSubmitInventoryReport} className="space-y-3">
-          <Input
-            label={`Jumlah Fisik Aktual (${stockModalMat?.unit ?? "unit"})`}
-            type="number"
-            min={0}
-            step="0.5"
-            value={physicalStock}
-            onChange={(e) => setPhysicalStock(e.target.value)}
-            required
-          />
-          <Textarea
-            label="Catatan Pemeriksaan"
-            placeholder="Contoh: Selisih karena potongan sisa sudut"
-            value={stockNotes}
-            onChange={(e) => setStockNotes(e.target.value)}
-          />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setStockModalMat(null)}>
-              Batal
-            </Button>
-            <Button type="submit" loading={submitting}>
-              Kirim Laporan LS-L1
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Terima PO Lini 1 */}
-      <Modal
-        open={Boolean(poModal)}
-        onClose={() => setPoModal(null)}
-        title="Penerimaan PO Bahan Lini 1"
-        description={poModal ? `${poModal.poCode} · ${poModal.supplierName}` : undefined}
-      >
-        <form onSubmit={handleReceivePo} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Jumlah Baik"
-              type="number"
-              min={0}
-              step="0.5"
-              value={poGoodQty}
-              onChange={(e) => setPoGoodQty(e.target.value)}
-              required
-            />
-            <Input
-              label="Jumlah Rusak"
-              type="number"
-              min={0}
-              step="0.5"
-              value={poDamagedQty}
-              onChange={(e) => setPoDamagedQty(e.target.value)}
-            />
-          </div>
-          <Textarea
-            label="Catatan Kondisi (opsional)"
-            value={poDamageNotes}
-            onChange={(e) => setPoDamageNotes(e.target.value)}
-          />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setPoModal(null)}>
-              Batal
-            </Button>
-            <Button type="submit" loading={submitting}>
-              Konfirmasi Terima
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </MobileShell>
   );
 }
