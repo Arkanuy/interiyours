@@ -1,0 +1,805 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum Role {
+  ADMIN_OPERASIONAL
+  ADMIN_KEUANGAN
+  KOORDINATOR_LINI_1
+  KOORDINATOR_LINI_2
+  PACKING
+  OWNER
+}
+
+enum SalesChannel {
+  SHOPEE
+  TOKOPEDIA
+  TIKTOK_SHOP
+  WHATSAPP
+  OFFLINE
+}
+
+enum OrderStatus {
+  BARU
+  MENUNGGU_STP
+  PROSES_LINI_2
+  QC_PASS
+  QC_REWORK
+  PACKING
+  SIAP_KIRIM
+  DIKIRIM
+  SELESAI
+  DIBATALKAN
+}
+
+enum StpL1Status {
+  DRAFT
+  TERBIT
+  BERJALAN
+  QC
+  SELESAI
+}
+
+enum StpL2Batch {
+  B01
+  B02
+  T01
+}
+
+enum StpL2Status {
+  DRAFT
+  TERBIT
+  PERAKITAN
+  QC
+  SELESAI
+}
+
+enum QcResult {
+  PENDING
+  LOLOS
+  REWORK
+  REJECT
+}
+
+enum PackingStatus {
+  MENUNGGU
+  DIPACKING
+  SIAP_DROPOFF
+  DROPOFF_SELESAI
+}
+
+enum ProcurementStatus {
+  PENGAJUAN
+  DISETUJUI
+  DITOLAK
+  DIPESAN
+  DITERIMA
+}
+
+enum PoStatus {
+  DRAFT
+  DIKIRIM
+  DITERIMA_SEBAGIAN
+  SELESAI
+  DIBATALKAN
+}
+
+enum TransactionType {
+  PEMASUKAN
+  PENGELUARAN
+  TRANSFER
+}
+
+enum BillStatus {
+  BELUM_BAYAR
+  JATUH_TEMPO
+  LUNAS
+}
+
+enum EmployeeType {
+  TETAP
+  BORONGAN
+  HARIAN
+}
+
+enum AttendanceStatus {
+  HADIR
+  TERLAMBAT
+  IZIN
+  SAKIT
+  ALPA
+  CUTI
+  LIBUR_TERJADWAL
+  IZIN_MENDESAK
+}
+
+enum PayrollStatus {
+  DRAFT
+  FINAL
+  DIBAYAR
+  DITOLAK
+}
+
+enum MaterialCategory {
+  BAHAN_BAKU_L1
+  BAHAN_PENOLONG_L1
+  BAHAN_PERAKITAN_L2
+  BAHAN_PACKING
+}
+
+// ============================================================================
+// USERS & AUTH
+// ============================================================================
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String
+  passwordHash   String
+  role           Role
+  avatarInitials String   @default("IU")
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  createdStpL1       StpLini1[]           @relation("StpL1Creator")
+  coordinatedStpL2   StpLini2[]           @relation("StpL2Coordinator")
+  packingTasks       PackingTask[]        @relation("PackingAssignee")
+  requestedProc      ProcurementRequest[] @relation("ProcRequester")
+  approvedProc       ProcurementRequest[] @relation("ProcApprover")
+  financeTx          FinanceTransaction[] @relation("TxCreator")
+}
+
+// ============================================================================
+// PRODUCTS, VARIANTS, MATERIALS & BOM
+// ============================================================================
+
+model Product {
+  id           String   @id @default(cuid())
+  sku          String   @unique
+  name         String
+  category     String // e.g. "Jam Dinding", "Cermin"
+  type         String // e.g. "SV", "EFRA", "Kotak", "Persegi Panjang", "Bulat", "Oval"
+  size         String?
+  color        String?
+  sellingPrice Int // IDR
+  hppEstimate  Int      @default(0)
+  stockReady   Int      @default(0)
+  minStock     Int      @default(5)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  variants   ProductVariant[]
+  bomItems   BomItem[]
+  orderItems OrderItem[]
+  hppRecords HppRecord[]
+}
+
+model ProductVariant {
+  id         String  @id @default(cuid())
+  productId  String
+  sku        String  @unique
+  name       String
+  color      String?
+  size       String?
+  priceDelta Int     @default(0)
+  stockReady Int     @default(0)
+  isActive   Boolean @default(true)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model Material {
+  id               String           @id @default(cuid())
+  sku              String           @unique // e.g. BB-MDF-H-06, BB-KACA-05, PK-DUS-30, PK-BUSA-SDT
+  name             String
+  category         MaterialCategory
+  unit             String // Lembar, Rol, Kaleng, pcs, set, gram, ml
+  stock            Float            @default(0)
+  minStock         Float            @default(5)
+  pointsPerUnit    Float            @default(1) // 1 point = 30x30cm; MDF 6mm = 32 pt/lembar, Kaca 5mm = 20 pt/lembar
+  unitLengthMeters Float? // e.g. 50m for PK-BUBBLE-125 roll
+  unitCost         Int              @default(0) // IDR per unit
+  supplierName     String?
+  updatedAt        DateTime         @updatedAt
+
+  bomItems            BomItem[]
+  procurementRequests ProcurementRequest[]
+}
+
+model SemiFinishedStock {
+  id            String   @id @default(cuid())
+  componentSku  String   @unique // e.g. FJ-EFRA-29, TJ-EFRA-29, PJ-N-29, CC-B-40
+  componentName String
+  operatorStage Int      @default(1) // 1..4
+  stock         Int      @default(0)
+  minStock      Int      @default(10)
+  unitCost      Int      @default(0)
+  updatedAt     DateTime @updatedAt
+}
+
+model BomItem {
+  id             String  @id @default(cuid())
+  productId      String
+  materialId     String
+  componentSku   String // e.g. FJ-EFRA-29, TJ-EFRA-29, PJ-N-29, CC-B-29
+  componentName  String
+  pointsRequired Float   @default(1)
+  qtyPerUnit     Float   @default(1)
+  stage          Int     @default(1) // 1..4 operator stage for Lini 1, or 5 for Lini 2 assembly
+  wagePerPcs     Int     @default(0) // Upah borongan per pcs
+  minutesPerPcs  Float   @default(0)
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  material Material @relation(fields: [materialId], references: [id], onDelete: Restrict)
+
+  @@index([productId])
+  @@index([materialId])
+}
+
+// ============================================================================
+// ORDERS (OMNICHANNEL)
+// ============================================================================
+
+model Order {
+  id                 String       @id @default(cuid())
+  orderCode          String       @unique // ORD-YYYYMMDD-NNN
+  marketplaceOrderNo String?
+  channel            SalesChannel
+  storeName          String       @default("Interiyours Official")
+  customerName       String
+  customerPhone      String?
+  shippingAddress    String?
+  courier            String?
+  trackingNumber     String?
+  totalAmount        Int          @default(0)
+  status             OrderStatus  @default(BARU)
+  isCustom           Boolean      @default(false)
+  customResiSeparate Boolean      @default(false)
+  settlementStatus   String       @default("PENDING") // PENDING | SETTLED
+  settledAt          DateTime?
+  notes              String?
+  targetShipDate     DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  items          OrderItem[]
+  stpLini2Orders StpLini2Order[]
+  qcChecks       QcCheck[]
+  packingTask    PackingTask?
+  inboxMessages  InboxMessage[]
+
+  @@index([status])
+  @@index([channel])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id           String  @id @default(cuid())
+  orderId      String
+  productId    String
+  variantSku   String?
+  productName  String
+  qty          Int
+  allocatedQty Int     @default(0)
+  unitPrice    Int
+  subtotal     Int
+  customNotes  String?
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+}
+
+// ============================================================================
+// PRODUKSI LINI 1 (STP MINGGUAN MON-FRI, 4 OPERATOR BORONGAN STAGES, QC)
+// ============================================================================
+
+model StpLini1 {
+  id            String      @id @default(cuid())
+  stpCode       String      @unique // STP-L1-YYYYMMDD-001
+  weekStartDate DateTime
+  weekEndDate   DateTime
+  status        StpL1Status @default(DRAFT)
+  createdById   String?
+  totalPoints   Float       @default(0)
+  notes         String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  createdBy User?             @relation("StpL1Creator", fields: [createdById], references: [id], onDelete: SetNull)
+  items     StpLini1Item[]
+  dailyLogs StpLini1DailyLog[]
+}
+
+model StpLini1Item {
+  id            String   @id @default(cuid())
+  stpId         String
+  componentSku  String // e.g. FJ-EFRA-29, TJ-EFRA-29, CC-B-29, PJ-N-29
+  componentName String
+  operatorStage Int // 1: Potong/Plate, 2: Frame Cermin, 3: Amplas/Lem, 4: Finishing/Cat
+  targetQty        Int
+  completedQty     Int      @default(0)
+  defectQty        Int      @default(0)
+  qcPassedQty      Int      @default(0)
+  stockSynced      Boolean  @default(false)
+  payrollProcessed Boolean  @default(false)
+  pointsPerPcs     Float    @default(1)
+  wagePerPcs       Int      @default(2000)
+  qcStatus         QcResult @default(PENDING)
+
+  stp       StpLini1           @relation(fields: [stpId], references: [id], onDelete: Cascade)
+  dailyLogs StpLini1DailyLog[]
+
+  @@index([stpId])
+}
+
+model StpLini1DailyLog {
+  id            String   @id @default(cuid())
+  stpId         String
+  stpItemId     String
+  employeeId    String?
+  logDate       DateTime
+  dayOfWeek     String // SENIN, SELASA, RABU, KAMIS, JUMAT
+  operatorName  String
+  operatorStage Int
+  qtyDone       Int
+  qtyDefect     Int      @default(0)
+  pointsUsed    Float    @default(0)
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  stp      StpLini1     @relation(fields: [stpId], references: [id], onDelete: Cascade)
+  stpItem  StpLini1Item @relation(fields: [stpItemId], references: [id], onDelete: Cascade)
+  employee Employee?    @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  @@index([stpId])
+  @@index([stpItemId])
+  @@index([employeeId])
+}
+
+// ============================================================================
+// PRODUKSI LINI 2 (STP HARIAN PER BATCH B01/B02/T01, QC 10-MENIT & REWORK)
+// ============================================================================
+
+model StpLini2 {
+  id             String      @id @default(cuid())
+  stpCode        String      @unique // STP-L2-YYYYMMDD-B01
+  productionDate DateTime
+  batch          StpL2Batch  @default(B01)
+  status         StpL2Status @default(DRAFT)
+  coordinatorId  String?
+  notes          String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  coordinator User?           @relation("StpL2Coordinator", fields: [coordinatorId], references: [id], onDelete: SetNull)
+  orders      StpLini2Order[]
+  qcChecks    QcCheck[]
+}
+
+model StpLini2Order {
+  id             String  @id @default(cuid())
+  stpL2Id        String
+  orderId        String
+  priority       Int     @default(1)
+  assemblyStatus String  @default("ANTRIAN") // ANTRIAN, PERAKITAN, SELESAI
+  targetQty      Int     @default(1)
+  assembledQty   Int     @default(0)
+  notes          String?
+
+  stpL2 StpLini2 @relation(fields: [stpL2Id], references: [id], onDelete: Cascade)
+  order Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([stpL2Id, orderId])
+  @@index([orderId])
+}
+
+model QcCheck {
+  id                 String    @id @default(cuid())
+  stpL2Id            String
+  orderId            String
+  itemSku            String
+  clockTestStartedAt DateTime?
+  clockTestPassed    Boolean   @default(false) // 10-minute clock movement test
+  visualCheckPassed  Boolean   @default(false)
+  result             QcResult  @default(PENDING)
+  reworkNotes        String?
+  reworkCount        Int       @default(0)
+  checkedBy          String?
+  checkedAt          DateTime?
+
+  stpL2 StpLini2 @relation(fields: [stpL2Id], references: [id], onDelete: Cascade)
+  order Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([stpL2Id])
+  @@index([orderId])
+}
+
+// ============================================================================
+// PACKING & DROP-OFF TRACKING
+// ============================================================================
+
+model PackingTask {
+  id              String        @id @default(cuid())
+  orderId         String        @unique
+  assignedToId    String?
+  status          PackingStatus @default(MENUNGGU)
+  packageCount    Int           @default(1)
+  courier         String?
+  trackingNumber  String?
+  resiPrinted     Boolean       @default(false)
+  resiPrintedAt   DateTime?
+  dropOffAt       DateTime?
+  dropOffLocation String?
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  order      Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  assignedTo User?         @relation("PackingAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  items      PackingItem[]
+}
+
+model PackingItem {
+  id             String  @id @default(cuid())
+  packingTaskId  String
+  itemName       String
+  sku            String
+  qty            Int
+  packed         Boolean @default(false)
+  bubbleWrapUsed Boolean @default(true)
+  boxType        String? // e.g. "Dus 30x30", "Kayu Pallet"
+
+  packingTask PackingTask @relation(fields: [packingTaskId], references: [id], onDelete: Cascade)
+
+  @@index([packingTaskId])
+}
+
+// ============================================================================
+// PENGADAAN BAHAN (PROCUREMENT & PURCHASE ORDERS)
+// ============================================================================
+
+model ProcurementRequest {
+  id            String            @id @default(cuid())
+  requestCode   String            @unique // PR-YYYYMMDD-001
+  materialId    String
+  requestedById String?
+  qtyRequested  Float
+  estimatedCost Int
+  urgency       String            @default("NORMAL") // NORMAL, MENDESAK
+  reason        String?
+  status        ProcurementStatus @default(PENGAJUAN)
+  approvedById  String?
+  approvedAt    DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  material       Material        @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  requestedBy    User?           @relation("ProcRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  approvedBy     User?           @relation("ProcApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  purchaseOrders PurchaseOrder[]
+}
+
+model PurchaseOrder {
+  id                 String    @id @default(cuid())
+  poCode             String    @unique // PO-YYYYMMDD-001
+  procurementId      String?
+  supplierId         String?
+  supplierName       String
+  totalAmount        Int
+  status             PoStatus  @default(DRAFT)
+  orderDate          DateTime  @default(now())
+  expectedDate       DateTime?
+  receivedDate       DateTime?
+  receivedGoodQty    Float     @default(0)
+  receivedDamagedQty Float     @default(0)
+  damageNotes        String?
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  procurement ProcurementRequest? @relation(fields: [procurementId], references: [id], onDelete: SetNull)
+  supplier    Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  bill        Bill?
+}
+
+// ============================================================================
+// KEUANGAN, HPP, KARYAWAN, ABSENSI & PENGGAJIAN
+// ============================================================================
+
+model FinanceAccount {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  name          String
+  accountType   String // KAS, BANK, EWALLET
+  bankName      String?
+  accountNumber String?
+  balance       Int      @default(0)
+  isActive      Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+
+  transactions FinanceTransaction[]
+}
+
+model FinanceTransaction {
+  id            String          @id @default(cuid())
+  txCode        String          @unique
+  accountId     String
+  type          TransactionType
+  category      String // PENJUALAN, BAHAN_BAKU, GAJI, OPERASIONAL, LISTRIK, PACKAGING
+  amount        Int
+  description   String
+  referenceCode String?
+  txDate        DateTime        @default(now())
+  createdById   String?
+  createdAt     DateTime        @default(now())
+
+  account   FinanceAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  createdBy User?          @relation("TxCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([accountId])
+  @@index([txDate])
+}
+
+model Bill {
+  id              String     @id @default(cuid())
+  billCode        String     @unique
+  purchaseOrderId String?    @unique
+  vendorName      String
+  category        String
+  amount          Int
+  paidAmount      Int        @default(0)
+  dueDate         DateTime
+  status          BillStatus @default(BELUM_BAYAR)
+  paidAt          DateTime?
+  notes           String?
+  createdAt       DateTime   @default(now())
+
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+}
+
+model InboxMessage {
+  id              String       @id @default(cuid())
+  orderId         String?
+  channel         SalesChannel
+  customerName    String
+  sender          String // CUSTOMER | ADMIN
+  body            String
+  isCustomRequest Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([createdAt])
+}
+
+model HppRecord {
+  id            String   @id @default(cuid())
+  productId     String
+  period        String // e.g. "2026-12"
+  materialCost  Int
+  laborCost     Int
+  overheadCost  Int
+  packingCost   Int
+  totalHpp      Int
+  sellingPrice  Int
+  marginPercent Float
+  calculatedAt  DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+model Employee {
+  id           String       @id @default(cuid())
+  empCode      String       @unique // EMP-001
+  name         String
+  division     String // LINI_1, LINI_2, PACKING, OPERASIONAL, KEUANGAN
+  position     String
+  employeeType EmployeeType
+  baseSalary   Int          @default(0)
+  dailyRate    Int          @default(0)
+  isActive     Boolean      @default(true)
+  joinedAt     DateTime     @default(now())
+
+  attendances    Attendance[]
+  payrollItems   PayrollItem[]
+  kasbons        Kasbon[]
+  lini1DailyLogs StpLini1DailyLog[]
+}
+
+model Attendance {
+  id              String           @id @default(cuid())
+  employeeId      String
+  date            DateTime
+  checkIn         DateTime?
+  checkOut        DateTime?
+  status          AttendanceStatus @default(HADIR)
+  overtimeMinutes Int              @default(0)
+  notes           String?
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, date])
+  @@index([date])
+}
+
+model PayrollRun {
+  id          String        @id @default(cuid())
+  payrollCode String?       @unique // e.g. GJI-202612-001
+  period      String        @unique // e.g. "2026-12"
+  startDate   DateTime
+  endDate     DateTime
+  status      PayrollStatus @default(DRAFT)
+  totalGross  Int           @default(0)
+  totalNet    Int           @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  items PayrollItem[]
+}
+
+model PayrollItem {
+  id           String  @id @default(cuid())
+  payrollRunId String
+  employeeId   String
+  basePay      Int     @default(0)
+  boronganPay  Int     @default(0)
+  overtimePay  Int     @default(0)
+  allowance    Int     @default(0)
+  deduction    Int     @default(0)
+  netPay       Int     @default(0)
+  notes        String?
+
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@unique([payrollRunId, employeeId])
+}
+
+// ============================================================================
+// OWNER APPROVALS & SPECIAL PAYMENTS
+// ============================================================================
+
+model SpecialPaymentRequest {
+  id          String    @id @default(cuid())
+  code        String    @unique // e.g. DP-20261220-001
+  title       String
+  vendorName  String
+  amount      Int
+  status      String    @default("MENUNGGU") // MENUNGGU | DISETUJUI | DITOLAK | DIBAYAR
+  notes       String?
+  requestedBy String
+  createdAt   DateTime  @default(now())
+  decidedAt   DateTime?
+}
+
+model ApprovalDecision {
+  id            String   @id @default(cuid())
+  entityType    String // PENGADAAN | PENGGAJIAN | PEMBAYARAN_KHUSUS
+  entityId      String
+  referenceCode String
+  title         String
+  amount        Int
+  decision      String // DISETUJUI | DITOLAK
+  reason        String?
+  decidedBy     String
+  decidedAt     DateTime @default(now())
+
+  @@index([entityType])
+  @@index([decidedAt])
+}
+
+// ============================================================================
+// NOTIFICATIONS, ACTIVITY LOGS, SUPPLIERS, KASBON, POLICIES, REPORTS, 3D STUDIO
+// ============================================================================
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  role      String? // Target role (e.g. OWNER, ADMIN_OPERASIONAL) or null for broadcast
+  title     String
+  body      String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([role, isRead])
+  @@index([createdAt])
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  actorName  String
+  actorRole  String
+  module     String // ORDER, STP_L1, STP_L2, PACKING, STOK, KEUANGAN, OWNER, CUSTOM
+  action     String
+  targetCode String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  @@index([module])
+  @@index([createdAt])
+}
+
+model Supplier {
+  id        String   @id @default(cuid())
+  code      String   @unique // SUP-001
+  name      String
+  phone     String?
+  email     String?
+  address   String?
+  category  String? // MDF_KAYU, KACA_CERMIN, AKSESORIS_JAM, KEMASAN, CAT_FINISHING
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  purchaseOrders PurchaseOrder[]
+}
+
+model Kasbon {
+  id         String   @id @default(cuid())
+  employeeId String
+  amount     Int
+  paidAmount Int      @default(0)
+  status     String   @default("AKTIF") // AKTIF | LUNAS
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+}
+
+model ApprovalPolicy {
+  id              String   @id @default(cuid())
+  key             String   @unique // PR_THRESHOLD, PAYROLL_APPROVAL, SPECIAL_PAYMENT
+  label           String
+  thresholdAmount Int      @default(0)
+  requiredRole    String   @default("OWNER")
+  isActive        Boolean  @default(true)
+  updatedAt       DateTime @updatedAt
+}
+
+model InventoryReport {
+  id           String   @id @default(cuid())
+  reportCode   String   @unique // LS-L1-YYYYMMDD-001 or LP-STOK-L2-YYYYMMDD-001
+  line         String // LINI_1 | LINI_2 | PACKING
+  reporterName String
+  itemsJson    String
+  status       String   @default("MENUNGGU") // MENUNGGU | DISETUJUI | DITOLAK
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  @@index([line])
+  @@index([createdAt])
+}
+
+model SavedDesign {
+  id            String   @id @default(cuid())
+  customerName  String
+  customerPhone String?
+  productType   String // JAM_EFRA | CERMIN_ARC | KURSI_JATI
+  productName   String
+  baseImage     String
+  stickersJson  String   @default("[]")
+  customText    String?
+  totalPrice    Int      @default(0)
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}

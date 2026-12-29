@@ -1,0 +1,72 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-canvas: #F6F5F1;
+  --color-surface: #FFFFFF;
+  --color-subtle: #EAE7DF;
+  --color-brand-dark: #142629;
+  --color-brand: #5B959E;
+  --color-action-primary: #2C5E66;
+  --color-action-accent: #935A1A;
+  --color-text-primary: #111D20;
+  --color-text-secondary: #3B4A4D;
+  --color-text-muted: #536366;
+  --color-border: #D4CFC4;
+  --color-border-input: #827F75;
+}
+
+@layer base {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+    font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", sans-serif;
+    background-color: var(--color-canvas);
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    border-color: var(--color-border);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary,
+  a[href] {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background-color: rgba(44, 94, 102, 0.2);
+    color: #111D20;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Subtle custom scrollbar for studio tables and sidebar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C4BFB3;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #A5A092;
+}
