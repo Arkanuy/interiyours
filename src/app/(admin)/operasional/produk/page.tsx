@@ -17,6 +17,7 @@ import {
   type ColumnDef,
 } from "@/components/ui";
 import { formatNumber, formatRupiah } from "@/lib/utils";
+import { OpsPageHeader } from "../_components/OpsPageHeader";
 
 interface VariantRow {
   id: string;
@@ -331,18 +332,19 @@ export default function ProdukPage() {
   ];
 
   return (
-    <AppShell
-      role="ADMIN_OPERASIONAL"
-      title="Produk, Varian & BOM"
-      subtitle="Kelola katalog SKU Interiyours, varian warna/ukuran, dan komposisi Bill of Materials."
-      actions={
-        <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Tambah Produk
-        </Button>
-      }
-    >
+    <AppShell role="ADMIN_OPERASIONAL">
       <PageTransition className="min-w-0 max-w-full space-y-5">
+        <OpsPageHeader
+          icon={<Package className="h-5 w-5" />}
+          title="Produk, Varian & BOM"
+          subtitle="Kelola katalog SKU Interiyours, varian warna/ukuran, dan komposisi Bill of Materials."
+          actions={
+            <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Tambah Produk
+            </Button>
+          }
+        />
         {error && (
           <div className="rounded-xl border border-status-danger/40 bg-[#FCE8E7] px-4 py-3 text-sm text-[#8B2320]">
             {error}

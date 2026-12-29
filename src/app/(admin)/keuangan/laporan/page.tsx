@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Download, CheckCircle2, Building2, Store, Banknote, X } from "lucide-react";
+import { Download, CheckCircle2, Building2, Store, Banknote, BarChart3, X } from "lucide-react";
 import { AppShell } from "@/components/layout";
 import {
   Button,
@@ -221,57 +221,23 @@ export default function LaporanKeuanganPage() {
   const summary = data?.summary;
 
   return (
-    <AppShell
-      role="ADMIN_KEUANGAN"
-      title="Laporan Keuangan"
-      subtitle="Analisis pemasukan vs pengeluaran, laba rugi, arus kas, dana marketplace, serta ekspor CSV."
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Pilih rentang preset laporan"
-            value={preset}
-            onChange={(e) => setPreset(e.target.value)}
-            className="h-9 rounded-md border border-border-input bg-surface px-3 text-sm font-medium text-text-primary"
-          >
-            <option value="ALL">Semua Periode</option>
-            <option value="HARIAN">Harian</option>
-            <option value="MINGGUAN">Mingguan</option>
-            <option value="BULANAN">Bulanan</option>
-            <option value="TAHUNAN">Tahunan (2026)</option>
-            <option value="RENTANG">Rentang Tanggal</option>
-          </select>
-          {preset === "BULANAN" && (
-            <select
-              aria-label="Filter bulan laporan"
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              className="h-9 rounded-md border border-border-input bg-surface px-3 text-sm font-medium text-text-primary"
-            >
-              {(data?.availablePeriods ?? ["2026-12", "2026-11", "2026-10"]).map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          )}
-          {preset === "RENTANG" && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <input
-                type="date"
-                aria-label="Tanggal mulai"
-                value={rangeFrom}
-                onChange={(e) => setRangeFrom(e.target.value)}
-                className="h-9 rounded-md border border-border-input bg-surface px-2.5 text-sm text-text-primary"
-              />
-              <input
-                type="date"
-                aria-label="Tanggal selesai"
-                value={rangeTo}
-                onChange={(e) => setRangeTo(e.target.value)}
-                className="h-9 rounded-md border border-border-input bg-surface px-2.5 text-sm text-text-primary"
-              />
+    <AppShell role="ADMIN_KEUANGAN">
+      <PageTransition className="min-w-0 max-w-full space-y-5">
+        {/* Figma Header with Dark Icon Badge */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-dark text-white">
+              <BarChart3 className="h-5 w-5" aria-hidden="true" />
             </div>
-          )}
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+                Laporan Keuangan
+              </h1>
+              <p className="text-sm text-text-secondary">
+                Analisis pemasukan vs pengeluaran, laba rugi multi-tahap, arus kas, dana marketplace, serta ekspor CSV.
+              </p>
+            </div>
+          </div>
           <Button
             variant="primary"
             size="sm"
@@ -282,9 +248,72 @@ export default function LaporanKeuanganPage() {
             Ekspor CSV
           </Button>
         </div>
-      }
-    >
-      <PageTransition className="min-w-0 max-w-full space-y-5">
+
+        {/* Figma 5 Period Preset Buttons + Periode Dipilih Dropdown */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3.5 shadow-card">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: "HARIAN", label: "Harian" },
+              { id: "MINGGUAN", label: "Mingguan" },
+              { id: "BULANAN", label: "Bulanan" },
+              { id: "TAHUNAN", label: "Tahunan" },
+              { id: "RENTANG", label: "Rentang khusus" },
+              { id: "ALL", label: "Semua" },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setPreset(item.id)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  preset === item.id
+                    ? "bg-brand-dark text-white"
+                    : "bg-subtle text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-text-secondary">Periode dipilih:</span>
+            {preset === "RENTANG" ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="date"
+                  aria-label="Tanggal mulai"
+                  value={rangeFrom}
+                  onChange={(e) => setRangeFrom(e.target.value)}
+                  className="h-9 rounded-md border border-border-input bg-surface px-2.5 text-sm text-text-primary"
+                />
+                <input
+                  type="date"
+                  aria-label="Tanggal selesai"
+                  value={rangeTo}
+                  onChange={(e) => setRangeTo(e.target.value)}
+                  className="h-9 rounded-md border border-border-input bg-surface px-2.5 text-sm text-text-primary"
+                />
+              </div>
+            ) : (
+              <select
+                aria-label="Periode dipilih"
+                value={period}
+                onChange={(e) => {
+                  setPeriod(e.target.value);
+                  if (preset === "ALL") setPreset("BULANAN");
+                }}
+                className="h-9 rounded-md border border-border-input bg-surface px-3 text-sm font-medium text-text-primary"
+              >
+                {(data?.availablePeriods ?? ["2026-12", "2026-11", "2026-10"]).map((p) => (
+                  <option key={p} value={p}>
+                    Periode {p}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+
         {feedback && (
           <div
             className={`flex items-center justify-between rounded-md border px-4 py-2.5 text-xs font-medium ${
@@ -375,77 +404,79 @@ export default function LaporanKeuanganPage() {
                   />
                 </div>
 
-                {/* Animated Bar Chart: Pemasukan vs Pengeluaran */}
-                <AnimatedCard className="min-w-0 max-w-full overflow-hidden p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-semibold text-text-primary">
-                        Perbandingan Pemasukan vs Pengeluaran per Tanggal
-                      </h2>
-                      <p className="text-xs text-text-secondary">
-                        Pergerakan arus kas aktual yang tercatat pada sistem keuangan.
-                      </p>
+                {/* Figma 2-Col: Pemasukan & Pengeluaran Bar Chart + Distribusi Saldo */}
+                <div className="grid gap-5 lg:grid-cols-12">
+                  <AnimatedCard className="min-w-0 max-w-full overflow-hidden p-5 lg:col-span-7">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-semibold text-text-primary">
+                          Pemasukan dan Pengeluaran
+                        </h2>
+                        <p className="text-xs text-text-secondary">
+                          Pergerakan arus kas aktual yang tercatat pada sistem keuangan.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-4 text-xs">
+                        <span className="inline-flex items-center gap-1.5 text-text-secondary">
+                          <span className="h-2.5 w-2.5 rounded-sm bg-action-primary" />
+                          Pemasukan
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-text-secondary">
+                          <span className="h-2.5 w-2.5 rounded-sm bg-action-accent" />
+                          Pengeluaran
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-4 text-xs">
-                      <span className="inline-flex items-center gap-1.5 text-text-secondary">
-                        <span className="h-2.5 w-2.5 rounded-sm bg-action-primary" />
-                        Pemasukan
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-text-secondary">
-                        <span className="h-2.5 w-2.5 rounded-sm bg-action-accent" />
-                        Pengeluaran
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="mt-6 flex h-56 w-full max-w-full items-end gap-4 border-b border-border pb-2 pt-4 overflow-x-auto">
-                    {data.cashflowSeries.map((point, idx) => {
-                      const inHeight = Math.round((point.pemasukan / maxBarValue) * 165);
-                      const outHeight = Math.round((point.pengeluaran / maxBarValue) * 165);
-                      return (
-                        <div
-                          key={point.label}
-                          className="flex min-w-[68px] flex-1 flex-col items-center gap-2"
-                        >
-                          <div className="flex h-44 items-end gap-1.5">
-                            <motion.div
-                              initial={reduce ? { height: inHeight } : { height: 0 }}
-                              animate={{ height: Math.max(4, inHeight) }}
-                              transition={{
-                                duration: 0.45,
-                                delay: idx * 0.06,
-                                ease: STUDIO_EASE,
-                              }}
-                              title={`Pemasukan ${point.label}: ${formatRupiah(point.pemasukan)}`}
-                              className="w-6 rounded-t-[4px] bg-action-primary"
-                            />
-                            <motion.div
-                              initial={reduce ? { height: outHeight } : { height: 0 }}
-                              animate={{ height: Math.max(4, outHeight) }}
-                              transition={{
-                                duration: 0.45,
-                                delay: idx * 0.06 + 0.05,
-                                ease: STUDIO_EASE,
-                              }}
-                              title={`Pengeluaran ${point.label}: ${formatRupiah(point.pengeluaran)}`}
-                              className="w-6 rounded-t-[4px] bg-action-accent"
-                            />
+                    <div className="mt-6 flex h-56 w-full max-w-full items-end gap-4 border-b border-border pb-2 pt-4 overflow-x-auto">
+                      {data.cashflowSeries.map((point, idx) => {
+                        const inHeight = Math.round((point.pemasukan / maxBarValue) * 165);
+                        const outHeight = Math.round((point.pengeluaran / maxBarValue) * 165);
+                        return (
+                          <div
+                            key={point.label}
+                            className="flex min-w-[68px] flex-1 flex-col items-center gap-2"
+                          >
+                            <div className="flex h-44 items-end gap-1.5">
+                              <motion.div
+                                initial={reduce ? { height: inHeight } : { height: 0 }}
+                                animate={{ height: Math.max(4, inHeight) }}
+                                transition={{
+                                  duration: 0.45,
+                                  delay: idx * 0.06,
+                                  ease: STUDIO_EASE,
+                                }}
+                                title={`Pemasukan ${point.label}: ${formatRupiah(point.pemasukan)}`}
+                                className="w-6 rounded-t-[4px] bg-action-primary"
+                              />
+                              <motion.div
+                                initial={reduce ? { height: outHeight } : { height: 0 }}
+                                animate={{ height: Math.max(4, outHeight) }}
+                                transition={{
+                                  duration: 0.45,
+                                  delay: idx * 0.06 + 0.05,
+                                  ease: STUDIO_EASE,
+                                }}
+                                title={`Pengeluaran ${point.label}: ${formatRupiah(point.pengeluaran)}`}
+                                className="w-6 rounded-t-[4px] bg-action-accent"
+                              />
+                            </div>
+                            <span className="font-mono text-xs text-text-secondary">
+                              {point.label}
+                            </span>
                           </div>
-                          <span className="font-mono text-xs text-text-secondary">
-                            {point.label}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </AnimatedCard>
+                        );
+                      })}
+                    </div>
+                  </AnimatedCard>
 
-                {/* Distribusi Saldo & Dana Marketplace */}
-                <div className="grid gap-5 lg:grid-cols-2">
-                  <AnimatedCard className="min-w-0 max-w-full p-5">
-                    <h3 className="text-sm font-semibold text-text-primary">
-                      Distribusi Saldo Penyimpanan
-                    </h3>
+                  <AnimatedCard className="min-w-0 max-w-full p-5 lg:col-span-5">
+                    <h2 className="text-base font-semibold text-text-primary">
+                      Distribusi Saldo
+                    </h2>
+                    <p className="mt-0.5 text-xs text-text-secondary">
+                      Porsi saldo pada kas tunai, bank, dan dompet marketplace.
+                    </p>
                     <div className="mt-4 space-y-3">
                       {data.accounts.map((acc) => {
                         const pct =
@@ -454,9 +485,9 @@ export default function LaporanKeuanganPage() {
                             : 0;
                         return (
                           <div key={acc.id} className="space-y-1.5">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-medium text-text-primary">{acc.name}</span>
-                              <span className="font-semibold tabular-nums">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="truncate font-medium text-text-primary">{acc.name}</span>
+                              <span className="shrink-0 font-semibold tabular-nums">
                                 {formatRupiah(acc.balance)} ({pct}%)
                               </span>
                             </div>
@@ -473,50 +504,206 @@ export default function LaporanKeuanganPage() {
                       })}
                     </div>
                   </AnimatedCard>
+                </div>
 
-                  <AnimatedCard className="min-w-0 max-w-full p-5">
-                    <div className="flex items-center gap-2">
-                      <Store className="h-4 w-4 text-action-primary" />
-                      <h3 className="text-sm font-semibold text-text-primary">
-                        Dana Marketplace & Saluran Penjualan
-                      </h3>
+                {/* Figma Full-Width Dana Marketplace Table + Footer */}
+                <AnimatedCard className="min-w-0 max-w-full overflow-hidden p-5 space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Store className="h-4 w-4 text-action-primary" />
+                    <div>
+                      <h2 className="text-base font-semibold text-text-primary">
+                        Dana Marketplace
+                      </h2>
+                      <p className="text-xs text-text-secondary">
+                        Rekap saldo dompet marketplace, dana ditahan dari pesanan berjalan, dan pencairan ke bank.
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-xs text-text-secondary">
-                      Pemantauan nilai pesanan berjalan (belum cair) vs pesanan selesai per kanal.
-                    </p>
-                    <div className="mt-4 divide-y divide-border/70">
-                      {data.marketplaceFunds.map((mf) => (
-                        <div
-                          key={mf.channel}
-                          className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <ChannelTag channel={mf.channel} />
-                            <span className="text-text-secondary">{mf.orderCount} pesanan</span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-3">
-                            <div className="text-right tabular-nums">
-                              <div className="font-semibold text-text-primary">
-                                Tertahan: {formatRupiah(mf.pendingAmount)}
-                              </div>
-                              <div className="text-xs text-status-success">
-                                Cair: {formatRupiah(mf.settledAmount)}
-                              </div>
-                            </div>
-                            {mf.pendingAmount > 0 && (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                loading={settlingChannel === mf.channel}
-                                onClick={() => void handleSettleMarketplace(mf.channel)}
-                              >
-                                <Banknote className="h-3.5 w-3.5" />
-                                Cairkan
-                              </Button>
+                  </div>
+                  <div className="w-full max-w-full overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-border bg-subtle/50 text-xs text-text-secondary">
+                        <tr>
+                          <th className="px-3 py-2.5 font-medium">Marketplace</th>
+                          <th className="px-3 py-2.5 text-right font-medium">Total saldo</th>
+                          <th className="px-3 py-2.5 text-right font-medium">Dana tersedia</th>
+                          <th className="px-3 py-2.5 text-right font-medium">Dana ditahan</th>
+                          <th className="px-3 py-2.5 text-right font-medium">Dicairkan ke bank</th>
+                          <th className="px-3 py-2.5 text-right font-medium">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/70">
+                        {data.marketplaceFunds.map((mf) => {
+                          const totalMp = mf.walletBalance + mf.pendingAmount;
+                          return (
+                            <tr key={mf.channel} className="hover:bg-canvas/60">
+                              <td className="px-3 py-3">
+                                <div className="flex items-center gap-2">
+                                  <ChannelTag channel={mf.channel} />
+                                  <span className="text-xs text-text-secondary">({mf.orderCount} order)</span>
+                                </div>
+                              </td>
+                              <td className="px-3 py-3 text-right font-semibold tabular-nums">
+                                {formatRupiah(totalMp)}
+                              </td>
+                              <td className="px-3 py-3 text-right tabular-nums text-action-primary">
+                                {formatRupiah(mf.walletBalance)}
+                              </td>
+                              <td className="px-3 py-3 text-right tabular-nums text-action-accent">
+                                {formatRupiah(mf.pendingAmount)}
+                              </td>
+                              <td className="px-3 py-3 text-right tabular-nums text-status-success">
+                                {formatRupiah(mf.settledAmount)}
+                              </td>
+                              <td className="px-3 py-3 text-right">
+                                {mf.pendingAmount > 0 ? (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    loading={settlingChannel === mf.channel}
+                                    onClick={() => void handleSettleMarketplace(mf.channel)}
+                                  >
+                                    <Banknote className="h-3.5 w-3.5" />
+                                    Cairkan
+                                  </Button>
+                                ) : (
+                                  <span className="text-xs text-text-secondary">Selesai</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot className="border-t-2 border-border bg-canvas/70 font-semibold">
+                        <tr>
+                          <td className="px-3 py-3 text-text-primary">Total marketplace</td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            {formatRupiah(
+                              data.marketplaceFunds.reduce(
+                                (s, m) => s + m.walletBalance + m.pendingAmount,
+                                0
+                              )
                             )}
-                          </div>
-                        </div>
-                      ))}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums text-action-primary">
+                            {formatRupiah(
+                              data.marketplaceFunds.reduce((s, m) => s + m.walletBalance, 0)
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums text-action-accent">
+                            {formatRupiah(
+                              data.marketplaceFunds.reduce((s, m) => s + m.pendingAmount, 0)
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums text-status-success">
+                            {formatRupiah(
+                              data.marketplaceFunds.reduce((s, m) => s + m.settledAmount, 0)
+                            )}
+                          </td>
+                          <td className="px-3 py-3" />
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </AnimatedCard>
+
+                {/* Figma Perbandingan Periode + Transaksi Terbaru */}
+                <div className="grid gap-5 lg:grid-cols-12">
+                  <AnimatedCard className="min-w-0 max-w-full overflow-hidden p-5 lg:col-span-5">
+                    <h2 className="text-base font-semibold text-text-primary">
+                      Perbandingan Periode
+                    </h2>
+                    <p className="text-xs text-text-secondary">
+                      Selisih pemasukan dan pengeluaran terhadap periode sebelumnya.
+                    </p>
+                    <div className="mt-3 w-full max-w-full overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-border text-xs text-text-secondary">
+                          <tr>
+                            <th className="py-2 pr-2 font-medium">Metrik</th>
+                            <th className="py-2 px-2 text-right font-medium">Saat Ini</th>
+                            <th className="py-2 pl-2 text-right font-medium">Sebelumnya</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/70">
+                          <tr>
+                            <td className="py-2.5 pr-2 font-medium">Pemasukan</td>
+                            <td className="py-2.5 px-2 text-right font-semibold tabular-nums text-status-success">
+                              {formatRupiah(data.comparison.currentIncome)}
+                            </td>
+                            <td className="py-2.5 pl-2 text-right tabular-nums text-text-secondary">
+                              {formatRupiah(data.comparison.prevIncome)}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-2.5 pr-2 font-medium">Pengeluaran</td>
+                            <td className="py-2.5 px-2 text-right font-semibold tabular-nums text-status-danger">
+                              {formatRupiah(data.comparison.currentExpense)}
+                            </td>
+                            <td className="py-2.5 pl-2 text-right tabular-nums text-text-secondary">
+                              {formatRupiah(data.comparison.prevExpense)}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-2.5 pr-2 font-medium">Laba Kotor</td>
+                            <td className="py-2.5 px-2 text-right font-semibold tabular-nums text-text-primary">
+                              {formatRupiah(data.summary.labaKotor)}
+                            </td>
+                            <td className="py-2.5 pl-2 text-right tabular-nums text-text-secondary">
+                              Margin {data.summary.profitMargin}%
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </AnimatedCard>
+
+                  <AnimatedCard className="min-w-0 max-w-full overflow-hidden p-5 lg:col-span-7">
+                    <h2 className="text-base font-semibold text-text-primary">
+                      Transaksi Terbaru
+                    </h2>
+                    <p className="text-xs text-text-secondary">
+                      Mutasi masuk, keluar, dan transfer terbaru pada periode dipilih.
+                    </p>
+                    <div className="mt-3 w-full max-w-full overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-border text-xs text-text-secondary">
+                          <tr>
+                            <th className="py-2 pr-3 font-medium">Kode & Tanggal</th>
+                            <th className="py-2 px-3 font-medium">Keterangan</th>
+                            <th className="py-2 pl-3 text-right font-medium">Nominal</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/70">
+                          {data.transactions.slice(0, 5).map((t) => (
+                            <tr key={t.id}>
+                              <td className="py-2.5 pr-3">
+                                <div className="font-mono text-xs font-semibold text-text-primary">
+                                  {t.txCode}
+                                </div>
+                                <div className="text-xs text-text-secondary">{formatDate(t.txDate)}</div>
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <div className="max-w-xs truncate font-medium text-text-primary">
+                                  {t.description}
+                                </div>
+                                <div className="text-xs text-text-secondary">{t.account.name}</div>
+                              </td>
+                              <td
+                                className={`py-2.5 pl-3 text-right font-semibold tabular-nums ${
+                                  t.type === "PEMASUKAN"
+                                    ? "text-status-success"
+                                    : t.type === "PENGELUARAN"
+                                      ? "text-status-danger"
+                                      : "text-action-primary"
+                                }`}
+                              >
+                                {t.type === "PEMASUKAN" ? "+" : t.type === "PENGELUARAN" ? "-" : ""}
+                                {formatRupiah(t.amount)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </AnimatedCard>
                 </div>

@@ -482,24 +482,34 @@ export default function KaryawanAbsensiPage() {
   const summary = data?.summary;
 
   return (
-    <AppShell
-      role="ADMIN_KEUANGAN"
-      title="Karyawan & Absensi"
-      subtitle="Kelola data personel Lini 1, Lini 2, Packing, dan administrasi beserta kalender kehadiran harian."
-      actions={
-        <>
-          <Button variant="secondary" size="sm" onClick={() => setAttModalOpen(true)}>
-            <CalendarCheck className="h-3.5 w-3.5" />
-            Catat Absensi
-          </Button>
-          <Button variant="primary" size="sm" onClick={() => setEmpModalOpen(true)}>
-            <UserPlus className="h-3.5 w-3.5" />
-            Tambah Karyawan
-          </Button>
-        </>
-      }
-    >
+    <AppShell role="ADMIN_KEUANGAN">
       <PageTransition className="min-w-0 max-w-full space-y-5">
+        {/* Figma Header with Dark Icon Badge */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-dark text-white">
+              <CalendarCheck className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+                Karyawan & Absensi
+              </h1>
+              <p className="text-sm text-text-secondary">
+                Kelola data personel Lini 1, Lini 2, Packing, kasbon, serta kalender kehadiran harian.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setAttModalOpen(true)}>
+              <CalendarCheck className="h-3.5 w-3.5" />
+              Catat Absensi
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setEmpModalOpen(true)}>
+              <UserPlus className="h-3.5 w-3.5" />
+              Tambah Karyawan
+            </Button>
+          </div>
+        </div>
         {feedback && (
           <div
             className={`flex items-center justify-between rounded-md border px-4 py-2.5 text-xs font-medium ${

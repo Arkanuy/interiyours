@@ -497,33 +497,27 @@ export function OwnerClient({ user }: { user: SessionUser | null }) {
             transition={{ duration: 0.2, ease: STUDIO_EASE }}
             className="space-y-6 min-w-0 max-w-full"
           >
-            {/* ==================== TAB 1: DASHBOARD ==================== */}
+            {/* ==================== TAB 1: DASHBOARD (RINGKASAN USAHA · WEB 01) ==================== */}
             {tab === "dashboard" && (
               <>
+                {/* Exact 4 Figma KPI Cards: Penjualan, Saldo Kas & Bank, Pesanan aktif, Perlu keputusan */}
                 <section
-                  aria-label="Indikator Keuangan Utama"
+                  aria-label="Indikator Utama Owner"
                   className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 min-w-0"
                 >
                   <KpiCard
-                    label="Omzet Tercatat"
+                    label="Penjualan"
                     value={data?.kpis.omzet ?? 0}
                     formatter={formatRupiah}
                     emphasis="primary"
                     icon={<TrendingUp className="h-4 w-4" />}
-                    helper={`${data?.kpis.totalOrders ?? 0} total pesanan`}
-                  />
-                  <KpiCard
-                    label="Laba Bersih Operasional"
-                    value={data?.kpis.netProfit ?? 0}
-                    formatter={formatRupiah}
                     delta={{
                       text:
                         data && data.kpis.totalIncome > 0
-                          ? `Margin ${Math.round((data.kpis.netProfit / data.kpis.totalIncome) * 100)}%`
+                          ? `Laba bersih ${formatRupiah(data.kpis.netProfit)}`
                           : "Menunggu transaksi",
                       tone: (data?.kpis.netProfit ?? 0) >= 0 ? "positive" : "negative",
                     }}
-                    helper="Pemasukan dikurangi pengeluaran"
                   />
                   <KpiCard
                     label="Saldo Kas & Bank"
@@ -533,326 +527,468 @@ export function OwnerClient({ user }: { user: SessionUser | null }) {
                     helper={`Dana Marketplace: ${formatRupiah(data?.kpis.marketplaceBalance ?? 0)}`}
                   />
                   <KpiCard
-                    label="Persetujuan Menunggu"
+                    label="Pesanan aktif"
+                    value={data?.kpis.activeOrders ?? 0}
+                    helper={`${data?.kpis.totalOrders ?? 0} total pesanan tercatat`}
+                  />
+                  <KpiCard
+                    label="Perlu keputusan"
                     value={data?.kpis.totalPendingApprovals ?? 0}
                     emphasis="accent"
-                    helper={`${data?.kpis.activeOrders ?? 0} pesanan aktif`}
+                    helper="Pengadaan, penggajian & pembayaran khusus"
                   />
                 </section>
 
-                {/* Perlu Perhatian */}
-                {data?.attentionItems && data.attentionItems.length > 0 && (
-                  <section
-                    aria-label="Perlu Perhatian"
-                    className="rounded-xl border border-border bg-surface p-5 shadow-card"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* 2-Col Middle: Perlu Perhatian (left) + Antrean Persetujuan (right) */}
+                <section className="grid gap-6 lg:grid-cols-12 min-w-0 max-w-full">
+                  <div className="min-w-0 max-w-full rounded-xl border border-border bg-surface p-5 shadow-card lg:col-span-6">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Bell className="h-4 w-4 text-action-accent" />
                         <h2 className="text-base font-semibold text-text-primary">
                           Perlu Perhatian
                         </h2>
                       </div>
-                      {(data.kpis.totalPendingApprovals ?? 0) > 0 && (
+                      <span className="font-mono text-xs text-text-secondary">
+                        {data?.attentionItems.length ?? 0} item
+                      </span>
+                    </div>
+
+                    <div className="mt-3 divide-y divide-border border-t border-border">
+                      {data?.attentionItems && data.attentionItems.length > 0 ? (
+                        data.attentionItems.map((att) => (
+                          <div
+                            key={att.id}
+                            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-text-primary">
+                                {att.title}
+                              </p>
+                              <p className="text-xs text-text-secondary">{att.detail}</p>
+                            </div>
+                            {att.tabTarget && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                className="shrink-0"
+                                onClick={() => setTab(att.tabTarget!)}
+                              >
+                                Tinjau
+                              </Button>
+                            )}
+                          </div>
+                        ))
+                      ) : (
+                        <p className="py-4 text-xs text-text-secondary">
+                          Semua indikator operasional dalam kondisi aman.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Antrean Persetujuan */}
+                  <div className="min-w-0 max-w-full rounded-xl border border-border bg-surface p-5 shadow-card lg:col-span-6 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-base font-semibold text-text-primary">
+                          Antrean Persetujuan
+                        </h2>
                         <Button
                           size="sm"
                           variant="accent"
                           onClick={() => setTab("persetujuan")}
                         >
-                          Buka {data.kpis.totalPendingApprovals} Persetujuan
+                          Buka Persetujuan
                         </Button>
-                      )}
-                    </div>
-
-                    <div className="mt-3 divide-y divide-border border-t border-border">
-                      {data.attentionItems.map((att) => (
-                        <div
-                          key={att.id}
-                          className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-text-primary">
-                              {att.title}
-                            </p>
-                            <p className="text-xs text-text-secondary">{att.detail}</p>
-                          </div>
-                          {att.tabTarget && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              className="shrink-0"
-                              onClick={() => setTab(att.tabTarget!)}
-                            >
-                              Tinjau Sekarang
-                            </Button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                )}
-
-                {/* Real Monthly Trend Chart + 3-Line Efficiency */}
-                <section className="grid gap-6 lg:grid-cols-12 min-w-0 max-w-full">
-                  <div className="min-w-0 max-w-full rounded-xl border border-border bg-surface p-5 shadow-card lg:col-span-8">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h2 className="text-base font-semibold text-text-primary">
-                          Tren Pemasukan vs Pengeluaran Aktual per Bulan
-                        </h2>
-                        <p className="mt-0.5 text-xs text-text-secondary">
-                          Dihitung langsung dari buku kas tercatat ({data?.monthlyTrend.length ?? 0} periode).
-                        </p>
                       </div>
-                      <div className="flex items-center gap-4 text-xs text-text-secondary">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-2.5 w-2.5 rounded-[2px] bg-action-primary" />
-                          Pemasukan
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-2.5 w-2.5 rounded-[2px] bg-action-accent" />
-                          Pengeluaran
-                        </span>
-                      </div>
-                    </div>
-
-                    {data?.monthlyTrend && data.monthlyTrend.length > 0 ? (
-                      <>
-                        <div className="mt-6 w-full max-w-full overflow-x-auto">
-                          <div
-                            className="grid gap-3 items-end h-52 border-b border-border pb-3 min-w-[260px]"
-                            style={{
-                              gridTemplateColumns: `repeat(${data.monthlyTrend.length}, minmax(0, 1fr))`,
-                            }}
-                          >
-                            {data.monthlyTrend.map((item, idx) => {
-                              const incH = Math.max(
-                                8,
-                                Math.round((item.income / maxChartVal) * 100)
-                              );
-                              const expH = Math.max(
-                                8,
-                                Math.round((item.expense / maxChartVal) * 100)
-                              );
-                              const isSelected = idx === selectedMonthIdx;
-                              return (
-                                <button
-                                  key={item.periodKey}
-                                  type="button"
-                                  onClick={() => setSelectedMonthIdx(idx)}
-                                  className={cn(
-                                    "group min-w-0 flex h-full flex-col justify-end items-center rounded-md px-2 pt-2 transition-colors",
-                                    isSelected ? "bg-subtle/80" : "hover:bg-subtle/40"
-                                  )}
-                                >
-                                  <div className="flex w-full flex-1 items-end justify-center gap-2 px-1">
-                                    <motion.div
-                                      initial={{ height: 0 }}
-                                      animate={{ height: `${incH}%` }}
-                                      transition={{
-                                        duration: 0.5,
-                                        delay: idx * 0.06,
-                                        ease: STUDIO_EASE,
-                                      }}
-                                      className="w-6 sm:w-8 rounded-t-[4px] bg-action-primary"
-                                      title={`Pemasukan ${item.month}: ${formatRupiah(item.income)}`}
-                                    />
-                                    <motion.div
-                                      initial={{ height: 0 }}
-                                      animate={{ height: `${expH}%` }}
-                                      transition={{
-                                        duration: 0.5,
-                                        delay: idx * 0.06 + 0.04,
-                                        ease: STUDIO_EASE,
-                                      }}
-                                      className="w-6 sm:w-8 rounded-t-[4px] bg-action-accent"
-                                      title={`Pengeluaran ${item.month}: ${formatRupiah(item.expense)}`}
-                                    />
-                                  </div>
-                                  <span
-                                    className={cn(
-                                      "mt-2 text-xs font-medium",
-                                      isSelected
-                                        ? "text-brand-dark font-semibold"
-                                        : "text-text-secondary"
-                                    )}
-                                  >
-                                    {item.month}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {selectedMonth && (
-                          <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg bg-canvas px-4 py-3 text-xs">
-                            <div>
-                              <p className="text-text-secondary">
-                                Pemasukan ({selectedMonth.month})
-                              </p>
-                              <p className="mt-0.5 text-sm font-semibold text-text-primary tabular-nums">
-                                {formatRupiah(selectedMonth.income)}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-text-secondary">
-                                Pengeluaran ({selectedMonth.month})
-                              </p>
-                              <p className="mt-0.5 text-sm font-semibold text-action-accent tabular-nums">
-                                {formatRupiah(selectedMonth.expense)}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-text-secondary">Selisih Bersih</p>
-                              <p
-                                className={cn(
-                                  "mt-0.5 text-sm font-semibold tabular-nums",
-                                  selectedMonth.profit >= 0
-                                    ? "text-status-success"
-                                    : "text-status-danger"
-                                )}
-                              >
-                                {formatRupiah(selectedMonth.profit)}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <div className="mt-6">
-                        <EmptyState
-                          title="Belum ada transaksi bulanan"
-                          description="Catat transaksi di Keuangan untuk menampilkan grafik tren."
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 3-Line Efficiency */}
-                  <div className="min-w-0 max-w-full rounded-xl border border-border bg-surface p-5 shadow-card lg:col-span-4 flex flex-col justify-between">
-                    <div>
-                      <h2 className="text-base font-semibold text-text-primary">
-                        Efisiensi Workshop 3-Lini
-                      </h2>
                       <p className="mt-0.5 text-xs text-text-secondary">
-                        Capaian produksi & kelolosan QC lintas divisi.
+                        Menunggu keputusan Owner untuk Pengadaan, Penggajian, dan Pembayaran Khusus.
                       </p>
 
-                      <div className="mt-5 space-y-4">
-                        <div>
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-text-primary">
-                              <Wrench className="h-3.5 w-3.5 text-action-primary" />
-                              Lini 1 · Komponen
-                            </span>
-                            <span className="font-mono font-semibold text-brand-dark">
-                              {data?.efficiency.lini1.rate ?? 0}%
+                      <div className="mt-3 divide-y divide-border border-t border-border text-xs">
+                        {(data?.pendingApprovals ?? []).slice(0, 2).map((pr) => (
+                          <div
+                            key={pr.id}
+                            className="flex items-center justify-between gap-2 py-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-mono font-semibold text-brand-dark">
+                                {pr.requestCode} · Pengadaan
+                              </p>
+                              <p className="truncate text-text-primary">{pr.material.name}</p>
+                            </div>
+                            <span className="shrink-0 font-mono font-semibold text-text-primary">
+                              {formatRupiah(pr.estimatedCost)}
                             </span>
                           </div>
-                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-subtle">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{
-                                width: `${Math.min(100, data?.efficiency.lini1.rate ?? 0)}%`,
-                              }}
-                              transition={{ duration: 0.5, ease: STUDIO_EASE }}
-                              className="h-full rounded-full bg-action-primary"
-                            />
+                        ))}
+                        {(data?.pendingPayrolls ?? []).slice(0, 1).map((pay) => (
+                          <div
+                            key={pay.id}
+                            className="flex items-center justify-between gap-2 py-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-mono font-semibold text-brand-dark">
+                                {pay.payrollCode ?? `GJI-${pay.period}`} · Penggajian
+                              </p>
+                              <p className="truncate text-text-primary">
+                                Periode {pay.period} ({pay.items.length} karyawan)
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-mono font-semibold text-text-primary">
+                              {formatRupiah(pay.totalNet)}
+                            </span>
                           </div>
-                          <p className="mt-1 text-xs text-text-secondary">
-                            {data?.efficiency.lini1.done ?? 0}/{data?.efficiency.lini1.target ?? 0} pcs ·{" "}
-                            {data?.efficiency.lini1.qcPassedItems ?? 0}/{data?.efficiency.lini1.totalItems ?? 0} lolos QC
+                        ))}
+                        {pendingSpecials.slice(0, 2).map((sp) => (
+                          <div
+                            key={sp.id}
+                            className="flex items-center justify-between gap-2 py-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-mono font-semibold text-brand-dark">
+                                {sp.code} · Pembayaran Khusus
+                              </p>
+                              <p className="truncate text-text-primary">{sp.title}</p>
+                            </div>
+                            <span className="shrink-0 font-mono font-semibold text-text-primary">
+                              {formatRupiah(sp.amount)}
+                            </span>
+                          </div>
+                        ))}
+                        {(data?.kpis.totalPendingApprovals ?? 0) === 0 && (
+                          <p className="py-4 text-xs text-text-secondary">
+                            Tidak ada pengajuan menunggu keputusan.
                           </p>
-                        </div>
-
-                        <div>
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-text-primary">
-                              <ShieldCheck className="h-3.5 w-3.5 text-status-success" />
-                              Lini 2 · Perakitan & QC 10m
-                            </span>
-                            <span className="font-mono font-semibold text-status-success">
-                              {data?.efficiency.lini2.rate ?? 0}%
-                            </span>
-                          </div>
-                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-subtle">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{
-                                width: `${Math.min(100, data?.efficiency.lini2.rate ?? 0)}%`,
-                              }}
-                              transition={{ duration: 0.5, delay: 0.08, ease: STUDIO_EASE }}
-                              className="h-full rounded-full bg-status-success"
-                            />
-                          </div>
-                          <p className="mt-1 text-xs text-text-secondary">
-                            {data?.efficiency.lini2.activeBatches ?? 0} batch aktif ·{" "}
-                            {data?.efficiency.lini2.qcPassed ?? 0} lolos ·{" "}
-                            {data?.efficiency.lini2.qcRework ?? 0} rework
-                          </p>
-                        </div>
-
-                        <div>
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-text-primary">
-                              <Truck className="h-3.5 w-3.5 text-action-accent" />
-                              Packing & Drop-Off
-                            </span>
-                            <span className="font-mono font-semibold text-action-accent">
-                              {data?.efficiency.packing.rate ?? 0}%
-                            </span>
-                          </div>
-                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-subtle">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{
-                                width: `${Math.min(100, data?.efficiency.packing.rate ?? 0)}%`,
-                              }}
-                              transition={{ duration: 0.5, delay: 0.16, ease: STUDIO_EASE }}
-                              className="h-full rounded-full bg-action-accent"
-                            />
-                          </div>
-                          <p className="mt-1 text-xs text-text-secondary">
-                            {data?.efficiency.packing.completed ?? 0}/{data?.efficiency.packing.total ?? 0} siap/terkirim ·{" "}
-                            {data?.efficiency.packing.inQueue ?? 0} antre
-                          </p>
-                        </div>
+                        )}
                       </div>
                     </div>
+                  </div>
+                </section>
 
+                {/* Ringkasan Operasional 3-Col Bar (Lini 1 | Lini 2 | Packing) */}
+                <section
+                  aria-label="Ringkasan Operasional 3 Lini"
+                  className="rounded-xl border border-border bg-surface p-5 shadow-card"
+                >
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-text-primary">
+                        Ringkasan Operasional
+                      </h2>
+                      <p className="text-xs text-text-secondary">
+                        Capaian produksi dan kelolosan QC lintas Lini 1, Lini 2, dan Packing.
+                      </p>
+                    </div>
                     {(data?.kpis.lowStockMaterials ?? 0) > 0 && (
-                      <div className="mt-5 flex items-center justify-between gap-2 rounded-lg border border-[#E3C29B] bg-[#FBF1E3] px-3 py-2.5 text-xs text-[#6C4212]">
-                        <span className="inline-flex items-center gap-1.5 font-medium">
-                          <AlertTriangle className="h-4 w-4 shrink-0" />
-                          {data?.kpis.lowStockMaterials} bahan baku di bawah minimum
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setTab("laporan")}
-                          className="shrink-0 font-semibold underline"
-                        >
-                          Lihat Laporan
-                        </button>
-                      </div>
+                      <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E3C29B] bg-[#FBF1E3] px-2.5 py-1 text-xs font-medium text-[#6C4212]">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        {data?.kpis.lowStockMaterials} bahan di bawah minimum
+                      </span>
                     )}
                   </div>
+
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div className="rounded-lg border border-border bg-canvas p-4">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-text-primary">
+                          <Wrench className="h-3.5 w-3.5 text-action-primary" />
+                          Lini 1
+                        </span>
+                        <span className="font-mono font-semibold text-brand-dark">
+                          {data?.efficiency.lini1.rate ?? 0}%
+                        </span>
+                      </div>
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-subtle">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{
+                            width: `${Math.min(100, data?.efficiency.lini1.rate ?? 0)}%`,
+                          }}
+                          transition={{ duration: 0.5, ease: STUDIO_EASE }}
+                          className="h-full rounded-full bg-action-primary"
+                        />
+                      </div>
+                      <p className="mt-2 text-xs text-text-secondary">
+                        {data?.efficiency.lini1.done ?? 0}/{data?.efficiency.lini1.target ?? 0} pcs ·{" "}
+                        {data?.efficiency.lini1.qcPassedItems ?? 0}/{data?.efficiency.lini1.totalItems ?? 0} lolos QC
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-border bg-canvas p-4">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-text-primary">
+                          <ShieldCheck className="h-3.5 w-3.5 text-status-success" />
+                          Lini 2
+                        </span>
+                        <span className="font-mono font-semibold text-status-success">
+                          {data?.efficiency.lini2.rate ?? 0}%
+                        </span>
+                      </div>
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-subtle">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{
+                            width: `${Math.min(100, data?.efficiency.lini2.rate ?? 0)}%`,
+                          }}
+                          transition={{ duration: 0.5, delay: 0.08, ease: STUDIO_EASE }}
+                          className="h-full rounded-full bg-status-success"
+                        />
+                      </div>
+                      <p className="mt-2 text-xs text-text-secondary">
+                        {data?.efficiency.lini2.activeBatches ?? 0} batch aktif ·{" "}
+                        {data?.efficiency.lini2.qcPassed ?? 0} lolos ·{" "}
+                        {data?.efficiency.lini2.qcRework ?? 0} rework
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-border bg-canvas p-4">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-text-primary">
+                          <Truck className="h-3.5 w-3.5 text-action-accent" />
+                          Packing
+                        </span>
+                        <span className="font-mono font-semibold text-action-accent">
+                          {data?.efficiency.packing.rate ?? 0}%
+                        </span>
+                      </div>
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-subtle">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{
+                            width: `${Math.min(100, data?.efficiency.packing.rate ?? 0)}%`,
+                          }}
+                          transition={{ duration: 0.5, delay: 0.16, ease: STUDIO_EASE }}
+                          className="h-full rounded-full bg-action-accent"
+                        />
+                      </div>
+                      <p className="mt-2 text-xs text-text-secondary">
+                        {data?.efficiency.packing.completed ?? 0}/{data?.efficiency.packing.total ?? 0} siap/terkirim ·{" "}
+                        {data?.efficiency.packing.inQueue ?? 0} antre
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Real 3-Month Financial Trend Chart */}
+                <section className="min-w-0 max-w-full rounded-xl border border-border bg-surface p-5 shadow-card">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-text-primary">
+                        Tren Pemasukan vs Pengeluaran Aktual per Bulan
+                      </h2>
+                      <p className="mt-0.5 text-xs text-text-secondary">
+                        Dihitung langsung dari buku kas tercatat ({data?.monthlyTrend.length ?? 0} periode).
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4 text-xs text-text-secondary">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-[2px] bg-action-primary" />
+                        Pemasukan
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-[2px] bg-action-accent" />
+                        Pengeluaran
+                      </span>
+                    </div>
+                  </div>
+
+                  {data?.monthlyTrend && data.monthlyTrend.length > 0 ? (
+                    <>
+                      <div className="mt-6 w-full max-w-full overflow-x-auto">
+                        <div
+                          className="grid gap-3 items-end h-52 border-b border-border pb-3 min-w-[260px]"
+                          style={{
+                            gridTemplateColumns: `repeat(${data.monthlyTrend.length}, minmax(0, 1fr))`,
+                          }}
+                        >
+                          {data.monthlyTrend.map((item, idx) => {
+                            const incH = Math.max(
+                              8,
+                              Math.round((item.income / maxChartVal) * 100)
+                            );
+                            const expH = Math.max(
+                              8,
+                              Math.round((item.expense / maxChartVal) * 100)
+                            );
+                            const isSelected = idx === selectedMonthIdx;
+                            return (
+                              <button
+                                key={item.periodKey}
+                                type="button"
+                                onClick={() => setSelectedMonthIdx(idx)}
+                                className={cn(
+                                  "group min-w-0 flex h-full flex-col justify-end items-center rounded-md px-2 pt-2 transition-colors",
+                                  isSelected ? "bg-subtle/80" : "hover:bg-subtle/40"
+                                )}
+                              >
+                                <div className="flex w-full flex-1 items-end justify-center gap-2 px-1">
+                                  <motion.div
+                                    initial={{ height: 0 }}
+                                    animate={{ height: `${incH}%` }}
+                                    transition={{
+                                      duration: 0.5,
+                                      delay: idx * 0.06,
+                                      ease: STUDIO_EASE,
+                                    }}
+                                    className="w-6 sm:w-8 rounded-t-[4px] bg-action-primary"
+                                    title={`Pemasukan ${item.month}: ${formatRupiah(item.income)}`}
+                                  />
+                                  <motion.div
+                                    initial={{ height: 0 }}
+                                    animate={{ height: `${expH}%` }}
+                                    transition={{
+                                      duration: 0.5,
+                                      delay: idx * 0.06 + 0.04,
+                                      ease: STUDIO_EASE,
+                                    }}
+                                    className="w-6 sm:w-8 rounded-t-[4px] bg-action-accent"
+                                    title={`Pengeluaran ${item.month}: ${formatRupiah(item.expense)}`}
+                                  />
+                                </div>
+                                <span
+                                  className={cn(
+                                    "mt-2 text-xs font-medium",
+                                    isSelected
+                                      ? "text-brand-dark font-semibold"
+                                      : "text-text-secondary"
+                                  )}
+                                >
+                                  {item.month}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {selectedMonth && (
+                        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg bg-canvas px-4 py-3 text-xs">
+                          <div>
+                            <p className="text-text-secondary">
+                              Pemasukan ({selectedMonth.month})
+                            </p>
+                            <p className="mt-0.5 text-sm font-semibold text-text-primary tabular-nums">
+                              {formatRupiah(selectedMonth.income)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-text-secondary">
+                              Pengeluaran ({selectedMonth.month})
+                            </p>
+                            <p className="mt-0.5 text-sm font-semibold text-action-accent tabular-nums">
+                              {formatRupiah(selectedMonth.expense)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-text-secondary">Selisih Bersih</p>
+                            <p
+                              className={cn(
+                                "mt-0.5 text-sm font-semibold tabular-nums",
+                                selectedMonth.profit >= 0
+                                  ? "text-status-success"
+                                  : "text-status-danger"
+                              )}
+                            >
+                              {formatRupiah(selectedMonth.profit)}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="mt-6">
+                      <EmptyState
+                        title="Belum ada transaksi bulanan"
+                        description="Catat transaksi di Keuangan untuk menampilkan grafik tren."
+                      />
+                    </div>
+                  )}
                 </section>
               </>
             )}
 
-            {/* ==================== TAB 2: PERSETUJUAN (3 JENIS) ==================== */}
-            {tab === "persetujuan" && (
-              <section className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-semibold text-text-primary">
-                      Daftar Persetujuan Owner
-                    </h2>
-                    <p className="text-xs text-text-secondary">
-                      Setujui atau tolak Pengadaan (&gt;= Rp 1 Jt), Penggajian, dan Pembayaran Khusus.
-                    </p>
+            {/* ==================== TAB 2: PERSETUJUAN (WEB 02) ==================== */}
+            {tab === "persetujuan" && (() => {
+              const rows: {
+                key: string;
+                code: string;
+                title: string;
+                jenis: string;
+                filterKey: ApprovalFilter;
+                requester: string;
+                amount: number;
+                approveAction: string;
+                rejectAction: string;
+                idField: string;
+                idValue: string;
+              }[] = [
+                ...(data?.pendingApprovals ?? []).map((pr) => ({
+                  key: `pr-${pr.id}`,
+                  code: pr.requestCode,
+                  title: `${pr.material.name} (${pr.qtyRequested} ${pr.material.unit})`,
+                  jenis: "Pengadaan",
+                  filterKey: "PENGADAAN" as const,
+                  requester: pr.requestedBy?.name ?? "Tim Produksi",
+                  amount: pr.estimatedCost,
+                  approveAction: "approve_procurement",
+                  rejectAction: "reject_procurement",
+                  idField: "procurementId",
+                  idValue: pr.id,
+                })),
+                ...(data?.pendingPayrolls ?? []).map((pay) => ({
+                  key: `pay-${pay.id}`,
+                  code: pay.payrollCode ?? `GJI-${pay.period}`,
+                  title: `Penggajian Periode ${pay.period} (${pay.items.length} karyawan)`,
+                  jenis: "Penggajian",
+                  filterKey: "PENGGAJIAN" as const,
+                  requester: "Admin Keuangan",
+                  amount: pay.totalNet,
+                  approveAction: "approve_payroll",
+                  rejectAction: "reject_payroll",
+                  idField: "payrollRunId",
+                  idValue: pay.id,
+                })),
+                ...pendingSpecials.map((sp) => ({
+                  key: `sp-${sp.id}`,
+                  code: sp.code,
+                  title: `${sp.title} (${sp.vendorName})`,
+                  jenis: "Pembayaran Khusus",
+                  filterKey: "PEMBAYARAN_KHUSUS" as const,
+                  requester: sp.requestedBy,
+                  amount: sp.amount,
+                  approveAction: "approve_special_payment",
+                  rejectAction: "reject_special_payment",
+                  idField: "specialPaymentId",
+                  idValue: sp.id,
+                })),
+              ].filter((r) => approvalFilter === "ALL" || r.filterKey === approvalFilter);
+
+              return (
+                <section className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-text-primary">
+                        Menunggu Keputusan
+                      </h2>
+                      <p className="text-xs text-text-secondary">
+                        Tinjau pengajuan Pengadaan (&gt;= Rp 1 Jt), Penggajian, dan Pembayaran Khusus.
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setMoreSub("keputusan");
+                        setTab("lainnya");
+                      }}
+                    >
+                      <History className="h-4 w-4" />
+                      Riwayat Keputusan
+                    </Button>
                   </div>
+
                   <div className="flex flex-wrap gap-1.5">
                     {(
                       [
@@ -877,226 +1013,161 @@ export function OwnerClient({ user }: { user: SessionUser | null }) {
                       </button>
                     ))}
                   </div>
-                </div>
 
-                {(approvalFilter === "ALL" || approvalFilter === "PENGADAAN") &&
-                  (data?.pendingApprovals ?? []).map((pr) => (
-                    <div
-                      key={pr.id}
-                      className="rounded-xl border border-border bg-surface p-5 shadow-card"
-                    >
-                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <StatusBadge status="PENGAJUAN" label="Pengadaan >= 1 Jt" />
-                            <span className="font-mono text-xs font-semibold text-brand-dark">
-                              {pr.requestCode}
-                            </span>
-                            <StatusBadge status={pr.urgency} />
-                          </div>
-                          <p className="mt-1.5 text-sm font-semibold text-text-primary">
-                            {pr.material.name} — {pr.qtyRequested} {pr.material.unit}
-                          </p>
-                          <p className="mt-0.5 text-xs text-text-secondary">
-                            Estimasi:{" "}
-                            <strong className="font-mono text-text-primary">
-                              {formatRupiah(pr.estimatedCost)}
-                            </strong>{" "}
-                            · Diajukan oleh {pr.requestedBy?.name ?? "Tim Produksi"} ·{" "}
-                            {formatDate(pr.createdAt)}
-                          </p>
-                          {pr.reason && (
-                            <p className="mt-1 text-xs text-text-secondary">Alasan: {pr.reason}</p>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setDecisionReason("");
-                              setDecisionTarget({
-                                action: "reject_procurement",
-                                idField: "procurementId",
-                                idValue: pr.id,
-                                title: `${pr.requestCode} · ${pr.material.name}`,
-                                amount: pr.estimatedCost,
-                                approve: false,
-                              });
-                            }}
-                          >
-                            <XCircle className="h-4 w-4 text-status-danger" />
-                            Tolak
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            onClick={() => {
-                              setDecisionReason("");
-                              setDecisionTarget({
-                                action: "approve_procurement",
-                                idField: "procurementId",
-                                idValue: pr.id,
-                                title: `${pr.requestCode} · ${pr.material.name}`,
-                                amount: pr.estimatedCost,
-                                approve: true,
-                              });
-                            }}
-                          >
-                            <CheckCircle2 className="h-4 w-4" />
-                            Setujui
-                          </Button>
-                        </div>
+                  {rows.length > 0 ? (
+                    <>
+                      {/* Desktop Table: Pengajuan | Jenis | Diajukan oleh | Total | Aksi */}
+                      <div className="hidden md:block w-full max-w-full overflow-x-auto rounded-xl border border-border bg-surface shadow-card">
+                        <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-border bg-subtle/60 text-text-secondary">
+                              <th className="px-4 py-3 font-semibold">Pengajuan</th>
+                              <th className="px-4 py-3 font-semibold">Jenis</th>
+                              <th className="px-4 py-3 font-semibold">Diajukan oleh</th>
+                              <th className="px-4 py-3 text-right font-semibold">Total</th>
+                              <th className="px-4 py-3 text-right font-semibold">Aksi</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {rows.map((r) => (
+                              <tr key={r.key} className="hover:bg-subtle/30">
+                                <td className="px-4 py-3">
+                                  <p className="font-mono font-semibold text-brand-dark">
+                                    {r.code}
+                                  </p>
+                                  <p className="font-medium text-text-primary">{r.title}</p>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <StatusBadge status="PENGAJUAN" label={r.jenis} />
+                                </td>
+                                <td className="px-4 py-3 text-text-secondary">{r.requester}</td>
+                                <td className="px-4 py-3 text-right font-mono font-semibold text-text-primary tabular-nums">
+                                  {formatRupiah(r.amount)}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex justify-end gap-2">
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      onClick={() => {
+                                        setDecisionReason("");
+                                        setDecisionTarget({
+                                          action: r.rejectAction,
+                                          idField: r.idField,
+                                          idValue: r.idValue,
+                                          title: `${r.code} · ${r.title}`,
+                                          amount: r.amount,
+                                          approve: false,
+                                        });
+                                      }}
+                                    >
+                                      <XCircle className="h-4 w-4 text-status-danger" />
+                                      Tolak
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="primary"
+                                      onClick={() => {
+                                        setDecisionReason("");
+                                        setDecisionTarget({
+                                          action: r.approveAction,
+                                          idField: r.idField,
+                                          idValue: r.idValue,
+                                          title: `${r.code} · ${r.title}`,
+                                          amount: r.amount,
+                                          approve: true,
+                                        });
+                                      }}
+                                    >
+                                      <CheckCircle2 className="h-4 w-4" />
+                                      Setujui
+                                    </Button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
-                    </div>
-                  ))}
 
-                {(approvalFilter === "ALL" || approvalFilter === "PENGGAJIAN") &&
-                  (data?.pendingPayrolls ?? []).map((pay) => (
-                    <div
-                      key={pay.id}
-                      className="rounded-xl border border-border bg-surface p-5 shadow-card"
-                    >
-                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <StatusBadge status="DRAFT" label="Penggajian" />
-                            <span className="font-mono text-xs font-semibold text-brand-dark">
-                              {pay.payrollCode ?? `GJI-${pay.period}`}
-                            </span>
+                      {/* Mobile Cards */}
+                      <div className="space-y-3 md:hidden">
+                        {rows.map((r) => (
+                          <div
+                            key={r.key}
+                            className="rounded-xl border border-border bg-surface p-4 shadow-card space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-xs font-semibold text-brand-dark">
+                                {r.code}
+                              </span>
+                              <StatusBadge status="PENGAJUAN" label={r.jenis} />
+                            </div>
+                            <p className="text-sm font-semibold text-text-primary">{r.title}</p>
+                            <p className="text-xs text-text-secondary">
+                              {r.requester} ·{" "}
+                              <strong className="font-mono text-text-primary">
+                                {formatRupiah(r.amount)}
+                              </strong>
+                            </p>
+                            <div className="grid grid-cols-2 gap-2 pt-1">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                  setDecisionReason("");
+                                  setDecisionTarget({
+                                    action: r.rejectAction,
+                                    idField: r.idField,
+                                    idValue: r.idValue,
+                                    title: `${r.code} · ${r.title}`,
+                                    amount: r.amount,
+                                    approve: false,
+                                  });
+                                }}
+                              >
+                                Tolak
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                onClick={() => {
+                                  setDecisionReason("");
+                                  setDecisionTarget({
+                                    action: r.approveAction,
+                                    idField: r.idField,
+                                    idValue: r.idValue,
+                                    title: `${r.code} · ${r.title}`,
+                                    amount: r.amount,
+                                    approve: true,
+                                  });
+                                }}
+                              >
+                                Setujui
+                              </Button>
+                            </div>
                           </div>
-                          <p className="mt-1.5 text-sm font-semibold text-text-primary">
-                            Penggajian Periode {pay.period} ({pay.items.length} karyawan)
-                          </p>
-                          <p className="mt-0.5 text-xs text-text-secondary">
-                            Total Net:{" "}
-                            <strong className="font-mono text-text-primary">
-                              {formatRupiah(pay.totalNet)}
-                            </strong>{" "}
-                            · {formatDate(pay.startDate)} – {formatDate(pay.endDate)}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setDecisionReason("");
-                              setDecisionTarget({
-                                action: "reject_payroll",
-                                idField: "payrollRunId",
-                                idValue: pay.id,
-                                title: `Penggajian Periode ${pay.period}`,
-                                amount: pay.totalNet,
-                                approve: false,
-                              });
-                            }}
-                          >
-                            <XCircle className="h-4 w-4 text-status-danger" />
-                            Tolak
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            onClick={() => {
-                              setDecisionReason("");
-                              setDecisionTarget({
-                                action: "approve_payroll",
-                                idField: "payrollRunId",
-                                idValue: pay.id,
-                                title: `Penggajian Periode ${pay.period}`,
-                                amount: pay.totalNet,
-                                approve: true,
-                              });
-                            }}
-                          >
-                            <CheckCircle2 className="h-4 w-4" />
-                            Setujui
-                          </Button>
-                        </div>
+                        ))}
                       </div>
-                    </div>
-                  ))}
+                    </>
+                  ) : (
+                    <EmptyState
+                      icon={<CheckCircle2 className="h-5 w-5" />}
+                      title="Semua persetujuan selesai"
+                      description="Tidak ada pengajuan menunggu keputusan pada kategori ini."
+                    />
+                  )}
 
-                {(approvalFilter === "ALL" || approvalFilter === "PEMBAYARAN_KHUSUS") &&
-                  pendingSpecials.map((sp) => (
-                    <div
-                      key={sp.id}
-                      className="rounded-xl border border-border bg-surface p-5 shadow-card"
-                    >
-                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <StatusBadge status="PENGAJUAN" label="Pembayaran Khusus" />
-                            <span className="font-mono text-xs font-semibold text-brand-dark">
-                              {sp.code}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 text-sm font-semibold text-text-primary">
-                            {sp.title} — {sp.vendorName}
-                          </p>
-                          <p className="mt-0.5 text-xs text-text-secondary">
-                            Nominal:{" "}
-                            <strong className="font-mono text-text-primary">
-                              {formatRupiah(sp.amount)}
-                            </strong>{" "}
-                            · Diajukan oleh {sp.requestedBy} · {formatDate(sp.createdAt)}
-                          </p>
-                          {sp.notes && (
-                            <p className="mt-1 text-xs text-text-secondary">{sp.notes}</p>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setDecisionReason("");
-                              setDecisionTarget({
-                                action: "reject_special_payment",
-                                idField: "specialPaymentId",
-                                idValue: sp.id,
-                                title: `${sp.code} · ${sp.title}`,
-                                amount: sp.amount,
-                                approve: false,
-                              });
-                            }}
-                          >
-                            <XCircle className="h-4 w-4 text-status-danger" />
-                            Tolak
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            onClick={() => {
-                              setDecisionReason("");
-                              setDecisionTarget({
-                                action: "approve_special_payment",
-                                idField: "specialPaymentId",
-                                idValue: sp.id,
-                                title: `${sp.code} · ${sp.title}`,
-                                amount: sp.amount,
-                                approve: true,
-                              });
-                            }}
-                          >
-                            <CheckCircle2 className="h-4 w-4" />
-                            Setujui
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-
-                {(data?.kpis.totalPendingApprovals ?? 0) === 0 && (
-                  <EmptyState
-                    icon={<CheckCircle2 className="h-5 w-5" />}
-                    title="Semua persetujuan selesai"
-                    description="Tidak ada pengajuan pengadaan, penggajian, atau pembayaran khusus yang menunggu keputusan."
-                  />
-                )}
-              </section>
-            )}
+                  {/* Pencatatan Keputusan Note Card */}
+                  <div className="rounded-xl border border-border bg-canvas p-4 text-xs text-text-secondary">
+                    <p className="font-semibold text-text-primary">Pencatatan keputusan</p>
+                    <p className="mt-1">
+                      Setiap keputusan persetujuan atau penolakan Owner tercatat permanen beserta alasan dan stempel waktu pada menu Riwayat Keputusan serta mengirimkan notifikasi otomatis ke Admin terkait.
+                    </p>
+                  </div>
+                </section>
+              );
+            })()}
 
             {/* ==================== TAB 3: LAPORAN (EMBEDDED OPERASIONAL & KEUANGAN INSIDE OWNER SHELL) ==================== */}
             {tab === "laporan" && (

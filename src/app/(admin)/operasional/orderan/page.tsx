@@ -1,13 +1,24 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Search, Trash2, X } from "lucide-react";
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Eye,
+  Plus,
+  Search,
+  ShoppingBag,
+  Trash2,
+  X,
+} from "lucide-react";
 import { AppShell } from "@/components/layout";
 import {
   Button,
   ChannelTag,
   DataTable,
   Input,
+  KpiCard,
   Modal,
   PageTransition,
   Select,
@@ -18,6 +29,7 @@ import {
   type ColumnDef,
 } from "@/components/ui";
 import { formatDate, formatDateTime, formatRupiah } from "@/lib/utils";
+import { OpsPageHeader } from "../_components/OpsPageHeader";
 
 interface OrderItemRow {
   id: string;
@@ -84,6 +96,12 @@ const STATUSES = [
   { value: "SELESAI", label: "Selesai" },
   { value: "DIBATALKAN", label: "Dibatalkan" },
 ];
+
+const BATCH_SHORT: Record<string, string> = {
+  B01: "Batch 1",
+  B02: "Batch 2",
+  T01: "Tambahan",
+};
 
 export default function OrderanPage() {
   const [orders, setOrders] = React.useState<OrderRow[]>([]);
@@ -281,10 +299,14 @@ export default function OrderanPage() {
     }, 0);
   }, [formItems, products]);
 
+  // 4 Figma KPI metrics
+  const allocatedCount = Math.max(0, counts.aktif - counts.menunggu_stp);
+
+  // Exact Figma column order: NO PESANAN | TANGGAL PEMESANAN | NO RESI | MARKETPLACE | ALOKASI | STATUS | AKSI
   const columns: ColumnDef<OrderRow>[] = [
     {
       key: "orderCode",
-      header: "Kode Order",
+      header: "NO PESANAN",
       sortable: true,
       sortValue: (r) => r.orderCode,
       render: (r) => (
@@ -292,79 +314,18 @@ export default function OrderanPage() {
           <div className="font-mono text-xs font-semibold text-text-primary">
             {r.orderCode}
           </div>
-          {r.marketplaceOrderNo && (
-            <div className="text-xs text-text-secondary">
-              {r.marketplaceOrderNo}
-            </div>
-          )}
+          <div className="text-xs text-text-secondary">{r.customerName}</div>
           {r.isCustom && (
             <span className="mt-1 inline-block rounded-sm border border-[#DFB984] bg-[#FBF0DF] px-1.5 py-0.5 text-xs font-medium text-[#784812]">
-              {r.customResiSeparate ? "Kustom · Resi Terpisah" : "Pesanan Kustom"}
+              {r.customResiSeparate ? "Kustom · Resi Terpisah" : "Kustom"}
             </span>
           )}
         </div>
       ),
     },
     {
-      key: "channel",
-      header: "Kanal",
-      render: (r) => <ChannelTag channel={r.channel} />,
-    },
-    {
-      key: "customer",
-      header: "Pelanggan",
-      sortable: true,
-      sortValue: (r) => r.customerName,
-      render: (r) => (
-        <div>
-          <div className="font-medium text-text-primary">{r.customerName}</div>
-          <div className="text-xs text-text-secondary">
-            {r.courier ?? "Belum ada kurir"}
-            {r.trackingNumber ? ` · ${r.trackingNumber}` : ""}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "items",
-      header: "Item & Batch",
-      render: (r) => {
-        const totalQty = r.items.reduce((s, i) => s + i.qty, 0);
-        const batchInfo = r.stpLini2Orders[0]?.stpL2;
-        return (
-          <div className="max-w-xs">
-            <div className="truncate text-sm font-medium text-text-primary">
-              {r.items.map((i) => `${i.productName} (${i.qty})`).join(", ")}
-            </div>
-            <div className="mt-0.5 text-xs text-text-secondary">
-              {totalQty} pcs
-              {batchInfo ? ` · ${batchInfo.stpCode}` : " · Belum masuk STP Lini 2"}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      key: "status",
-      header: "Status",
-      render: (r) => <StatusBadge status={r.status} showDot />,
-    },
-    {
-      key: "totalAmount",
-      header: "Total",
-      align: "right",
-      sortable: true,
-      sortValue: (r) => r.totalAmount,
-      render: (r) => (
-        <span className="whitespace-nowrap font-semibold tabular-nums">
-          {formatRupiah(r.totalAmount)}
-        </span>
-      ),
-    },
-    {
       key: "createdAt",
-      header: "Tanggal",
-      align: "right",
+      header: "TANGGAL PEMESANAN",
       sortable: true,
       sortValue: (r) => r.createdAt,
       render: (r) => (
@@ -373,26 +334,121 @@ export default function OrderanPage() {
         </span>
       ),
     },
+    {
+      key: "trackingNumber",
+      header: "NO RESI",
+      render: (r) => (
+        <div className="whitespace-nowrap">
+          <div className="font-mono text-xs font-medium text-text-primary">
+            {r.trackingNumber ?? "Belum ada resi"}
+          </div>
+          <div className="text-xs text-text-secondary">
+            {r.courier ?? "-"}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "channel",
+      header: "MARKETPLACE",
+      render: (r) => <ChannelTag channel={r.channel} />,
+    },
+    {
+      key: "alokasi",
+      header: "ALOKASI",
+      render: (r) => {
+        const stp = r.stpLini2Orders[0]?.stpL2;
+        return stp ? (
+          <div className="whitespace-nowrap">
+            <span className="rounded-sm border border-border bg-subtle px-2 py-0.5 text-xs font-medium text-text-primary">
+              {BATCH_SHORT[stp.batch] ?? stp.batch}
+            </span>
+            <div className="mt-0.5 font-mono text-xs text-text-secondary">
+              {stp.stpCode}
+            </div>
+          </div>
+        ) : (
+          <span className="whitespace-nowrap text-xs text-text-secondary">
+            Belum dialokasikan
+          </span>
+        );
+      },
+    },
+    {
+      key: "status",
+      header: "STATUS",
+      render: (r) => <StatusBadge status={r.status} showDot />,
+    },
+    {
+      key: "aksi",
+      header: "AKSI",
+      align: "right",
+      render: (r) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={(e) => {
+            e.stopPropagation();
+            openDetail(r);
+          }}
+        >
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+          Detail
+        </Button>
+      ),
+    },
   ];
 
   return (
-    <AppShell
-      role="ADMIN_OPERASIONAL"
-      title="Semua Orderan"
-      subtitle="Kelola pesanan masuk dari Shopee, Tokopedia, TikTok Shop, WhatsApp, dan studio."
-      actions={
-        <Button variant="primary" size="sm" onClick={openCreateModal}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Tambah Pesanan Manual
-        </Button>
-      }
-    >
+    <AppShell role="ADMIN_OPERASIONAL">
       <PageTransition className="min-w-0 max-w-full space-y-5">
+        <OpsPageHeader
+          icon={<ShoppingBag className="h-5 w-5" />}
+          title="Semua Order"
+          subtitle="Kelola pesanan masuk dari Shopee, Tokopedia, TikTok Shop, WhatsApp, dan studio."
+          actions={
+            <Button variant="primary" size="sm" onClick={openCreateModal}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Buat Pesanan Manual
+            </Button>
+          }
+        />
+
         {error && (
           <div className="rounded-xl border border-status-danger/40 bg-[#FCE8E7] px-4 py-3 text-sm text-[#8B2320]">
             {error}
           </div>
         )}
+
+        {/* 4 Figma KPI Cards */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <KpiCard
+            label="Semua Orderan"
+            value={counts.semua}
+            helper="Total pesanan tercatat"
+            emphasis="primary"
+            icon={<ShoppingBag className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="Order Dialokasikan"
+            value={allocatedCount}
+            helper="Sedang proses Lini 2 / Packing"
+            icon={<ClipboardCheck className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="Order Belum Dialokasikan"
+            value={counts.menunggu_stp}
+            helper="Menunggu masuk batch STP"
+            emphasis={counts.menunggu_stp > 0 ? "accent" : "default"}
+            icon={<Clock className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="Order Selesai"
+            value={counts.riwayat}
+            helper="Terkirim & riwayat selesai"
+            icon={<CheckCircle2 className="h-4 w-4" />}
+          />
+        </div>
 
         {/* Tabs & Filter Bar */}
         <div className="flex min-w-0 max-w-full flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -466,22 +522,20 @@ export default function OrderanPage() {
             const batchInfo = r.stpLini2Orders[0]?.stpL2;
             return (
               <div className="min-w-0 space-y-2.5">
-                {/* Top row: Order Code + Channel */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-mono text-xs font-semibold text-text-primary">
                       {r.orderCode}
                     </div>
-                    {r.marketplaceOrderNo && (
-                      <div className="truncate text-xs text-text-secondary">
-                        {r.marketplaceOrderNo}
+                    {r.trackingNumber && (
+                      <div className="truncate font-mono text-xs text-text-secondary">
+                        Resi: {r.trackingNumber}
                       </div>
                     )}
                   </div>
                   <ChannelTag channel={r.channel} className="shrink-0" />
                 </div>
 
-                {/* Middle row: Customer, Items, Courier */}
                 <div className="min-w-0 space-y-1">
                   <div className="text-sm font-semibold text-text-primary">
                     {r.customerName}
@@ -502,7 +556,6 @@ export default function OrderanPage() {
                   </div>
                 </div>
 
-                {/* Bottom row: Total Rupiah + Status + Custom Flag */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
                   <div>
                     <div className="text-sm font-bold tabular-nums text-text-primary">
@@ -530,7 +583,7 @@ export default function OrderanPage() {
             !loading ? (
               <Button size="sm" onClick={openCreateModal}>
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Tambah Pesanan Manual
+                Buat Pesanan Manual
               </Button>
             ) : undefined
           }
@@ -710,7 +763,7 @@ export default function OrderanPage() {
         <Modal
           open={createOpen}
           onClose={() => setCreateOpen(false)}
-          title="Tambah Pesanan Manual"
+          title="Buat Pesanan Manual"
           description="Catat pesanan dari WhatsApp, studio offline, atau marketplace secara langsung."
           size="lg"
         >
@@ -760,7 +813,6 @@ export default function OrderanPage() {
               />
             </div>
 
-            {/* Custom Order & Separate Resi Flags */}
             <div className="flex flex-wrap items-center gap-5 rounded-lg border border-border bg-canvas/60 px-4 py-3">
               <label className="flex items-center gap-2 text-xs font-medium text-text-primary cursor-pointer">
                 <input

@@ -527,24 +527,34 @@ export default function TransaksiKeuanganPage() {
   const totalBalance = accounts.reduce((s, a) => s + a.balance, 0);
 
   return (
-    <AppShell
-      role="ADMIN_KEUANGAN"
-      title="Transaksi Keuangan & Akun Kas"
-      subtitle="Kelola arus masuk keluar, rekening kas dan bank, transfer internal, serta pembayaran tagihan."
-      actions={
-        <>
-          <Button variant="secondary" size="sm" onClick={() => setTransferModalOpen(true)}>
-            <ArrowLeftRight className="h-3.5 w-3.5" />
-            Transfer Antar Akun
-          </Button>
-          <Button variant="primary" size="sm" onClick={() => setTxModalOpen(true)}>
-            <Plus className="h-3.5 w-3.5" />
-            Tambah Transaksi
-          </Button>
-        </>
-      }
-    >
+    <AppShell role="ADMIN_KEUANGAN">
       <PageTransition className="min-w-0 max-w-full space-y-5">
+        {/* Figma Header with Dark Icon Badge */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-dark text-white">
+              <Receipt className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+                Transaksi Keuangan & Akun Kas
+              </h1>
+              <p className="text-sm text-text-secondary">
+                Kelola arus masuk keluar, rekening kas dan bank, transfer internal, serta pembayaran tagihan.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setTransferModalOpen(true)}>
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              Transfer Antar Akun
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setTxModalOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Transaksi
+            </Button>
+          </div>
+        </div>
         {feedback && (
           <div
             className={`flex items-center justify-between rounded-md border px-4 py-2.5 text-xs font-medium ${

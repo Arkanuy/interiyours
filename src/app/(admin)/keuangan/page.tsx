@@ -112,28 +112,38 @@ export default function KeuanganDashboardPage() {
   const summary = data?.summary;
 
   return (
-    <AppShell
-      role="ADMIN_KEUANGAN"
-      title="Ringkasan Keuangan & Manajemen"
-      subtitle="Pantau posisi saldo kas, arus pemasukan, tagihan jatuh tempo, dan status penggajian."
-      actions={
-        <>
-          <Link href="/keuangan/transaksi">
-            <Button variant="primary" size="sm">
-              <Receipt className="h-3.5 w-3.5" />
-              Catat Transaksi
-            </Button>
-          </Link>
-          <Link href="/keuangan/penggajian">
-            <Button variant="secondary" size="sm">
-              <Banknote className="h-3.5 w-3.5" />
-              Kelola Penggajian
-            </Button>
-          </Link>
-        </>
-      }
-    >
+    <AppShell role="ADMIN_KEUANGAN">
       <PageTransition className="min-w-0 max-w-full space-y-6">
+        {/* Figma Header with Dark Icon Badge */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-dark text-white">
+              <Wallet className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+                Ringkasan Keuangan & Manajemen
+              </h1>
+              <p className="text-sm text-text-secondary">
+                Pantau posisi saldo kas, arus pemasukan, tagihan jatuh tempo, dan status penggajian.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/keuangan/transaksi">
+              <Button variant="primary" size="sm">
+                <Receipt className="h-3.5 w-3.5" />
+                Catat Transaksi
+              </Button>
+            </Link>
+            <Link href="/keuangan/penggajian">
+              <Button variant="secondary" size="sm">
+                <Banknote className="h-3.5 w-3.5" />
+                Kelola Penggajian
+              </Button>
+            </Link>
+          </div>
+        </div>
         {error && (
           <div className="flex items-center justify-between rounded-lg border border-status-danger/30 bg-[#FBEAE9] px-4 py-3 text-sm text-[#96312D]">
             <span>{error}</span>

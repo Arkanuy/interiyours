@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Download, Printer, RefreshCw } from "lucide-react";
+import { BarChart3, Download, Printer, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/layout";
 import {
   Button,
@@ -14,6 +14,7 @@ import {
   type ColumnDef,
 } from "@/components/ui";
 import { formatDate, formatNumber, formatRupiah } from "@/lib/utils";
+import { OpsPageHeader } from "../_components/OpsPageHeader";
 
 interface ReportData {
   ringkasan: {
@@ -346,32 +347,7 @@ export default function LaporanOperasionalPage() {
   ];
 
   return (
-    <AppShell
-      role="ADMIN_OPERASIONAL"
-      title="Laporan Operasional"
-      subtitle="Rekap penjualan, produksi Lini 1 & Lini 2, produktivitas karyawan, QC, persediaan, dan cetak A4."
-      actions={
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void loadReport()}
-            loading={loading}
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Segarkan
-          </Button>
-          <Button variant="secondary" size="sm" onClick={handlePrintA4}>
-            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-            Cetak / PDF A4
-          </Button>
-          <Button variant="primary" size="sm" onClick={handleExportCsv}>
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Ekspor CSV ({tab})
-          </Button>
-        </div>
-      }
-    >
+    <AppShell role="ADMIN_OPERASIONAL">
       <style jsx global>{`
         @media print {
           @page {
@@ -390,6 +366,32 @@ export default function LaporanOperasionalPage() {
       `}</style>
 
       <PageTransition className="min-w-0 max-w-full space-y-5">
+        <OpsPageHeader
+          icon={<BarChart3 className="h-5 w-5" />}
+          title="Laporan Operasional"
+          subtitle="Rekap penjualan, produksi Lini 1 & Lini 2, produktivitas karyawan, QC, persediaan, dan cetak A4."
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void loadReport()}
+                loading={loading}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Segarkan
+              </Button>
+              <Button variant="secondary" size="sm" onClick={handlePrintA4}>
+                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                Cetak / PDF A4
+              </Button>
+              <Button variant="primary" size="sm" onClick={handleExportCsv}>
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Ekspor CSV ({tab})
+              </Button>
+            </>
+          }
+        />
         {/* Print-only A4 Header */}
         <div className="hidden print:block border-b border-border pb-3 mb-4">
           <h1 className="text-lg font-bold text-text-primary">

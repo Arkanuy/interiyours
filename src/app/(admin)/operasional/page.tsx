@@ -24,6 +24,7 @@ import {
   StatusBadge,
 } from "@/components/ui";
 import { formatDate, formatNumber, formatRupiah } from "@/lib/utils";
+import { OpsPageHeader } from "./_components/OpsPageHeader";
 
 interface DashboardData {
   kpis: {
@@ -104,32 +105,33 @@ export default function OperasionalDashboardPage() {
   }, [load]);
 
   return (
-    <AppShell
-      role="ADMIN_OPERASIONAL"
-      title="Ringkasan Operasional"
-      subtitle="Pantau antrean pesanan, progres STP Lini 1 dan Lini 2, serta stok bahan kritis."
-      actions={
-        <>
-          <Button variant="secondary" size="sm" onClick={() => void load()} loading={loading}>
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Muat Ulang
-          </Button>
-          <Link href="/operasional/stp/lini-1?wizard=1">
-            <Button variant="secondary" size="sm">
-              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-              Buat STP Lini 1
-            </Button>
-          </Link>
-          <Link href="/operasional/orderan?new=1">
-            <Button variant="primary" size="sm">
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Tambah Pesanan
-            </Button>
-          </Link>
-        </>
-      }
-    >
+    <AppShell role="ADMIN_OPERASIONAL">
       <PageTransition className="min-w-0 max-w-full space-y-6">
+        <OpsPageHeader
+          icon={<ShoppingBag className="h-5 w-5" />}
+          title="Ringkasan Operasional"
+          subtitle="Pantau antrean pesanan, progres STP Lini 1 dan Lini 2, serta stok bahan kritis."
+          actions={
+            <>
+              <Button variant="secondary" size="sm" onClick={() => void load()} loading={loading}>
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Muat Ulang
+              </Button>
+              <Link href="/operasional/stp/lini-1?wizard=1">
+                <Button variant="secondary" size="sm">
+                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                  Buat STP Lini 1
+                </Button>
+              </Link>
+              <Link href="/operasional/orderan?new=1">
+                <Button variant="primary" size="sm">
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Tambah Pesanan
+                </Button>
+              </Link>
+            </>
+          }
+        />
         {error && (
           <div className="rounded-xl border border-status-danger/40 bg-[#FCE8E7] px-4 py-3 text-sm text-[#8B2320] flex flex-wrap items-center justify-between gap-3">
             <span>{error}</span>

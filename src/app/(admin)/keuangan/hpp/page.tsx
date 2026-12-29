@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Calculator, Plus, Search, X, Layers } from "lucide-react";
+import { Calculator, Plus, Search, X, Layers, Package, ArrowRight } from "lucide-react";
 import { AppShell } from "@/components/layout";
 import {
   Button,
@@ -305,11 +305,16 @@ export default function HppProdukPage() {
       sortable: true,
       sortValue: (r) => r.sku,
       render: (r) => (
-        <div>
-          <div className="font-medium text-text-primary">{r.name}</div>
-          <div className="flex items-center gap-2 text-xs text-text-secondary">
-            <span className="font-mono">{r.sku}</span>
-            <span>{r.category}</span>
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-subtle text-brand-dark">
+            <Package className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <div className="truncate font-medium text-text-primary">{r.name}</div>
+            <div className="flex items-center gap-2 text-xs text-text-secondary">
+              <span className="font-mono">{r.sku}</span>
+              <span>{r.category}</span>
+            </div>
           </div>
         </div>
       ),
@@ -375,19 +380,33 @@ export default function HppProdukPage() {
       key: "action",
       header: "Aksi",
       align: "right",
-      render: (r) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={(e) => {
-            e.stopPropagation();
-            setSelected(r);
-            setDetailTab("unit");
-          }}
-        >
-          Detail
-        </Button>
-      ),
+      render: (r) =>
+        r.hppActual !== null ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelected(r);
+              setDetailTab("unit");
+            }}
+          >
+            Lihat Detail
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={(e) => {
+              e.stopPropagation();
+              openAddModal(r);
+            }}
+          >
+            Tambah HPP
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        ),
     },
   ];
 
@@ -395,18 +414,29 @@ export default function HppProdukPage() {
   const baseUnitHpp = activeDetailRecord?.totalHpp ?? selected?.hppEstimate ?? 0;
 
   return (
-    <AppShell
-      role="ADMIN_KEUANGAN"
-      title="HPP Produk & Harga Jual"
-      subtitle="Bandingkan HPP estimasi berbasis BOM dengan HPP aktual bulanan serta simulasi harga jual per kanal."
-      actions={
-        <Button variant="primary" size="sm" onClick={() => openAddModal()}>
-          <Plus className="h-3.5 w-3.5" />
-          Tambah Perhitungan HPP
-        </Button>
-      }
-    >
+    <AppShell role="ADMIN_KEUANGAN">
       <PageTransition className="min-w-0 max-w-full space-y-5">
+        {/* Figma Header with Dark Icon Badge */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-dark text-white">
+              <Calculator className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+                HPP Produk
+              </h1>
+              <p className="text-sm text-text-secondary">
+                Hitung HPP manufaktur per unit, bandingkan estimasi BOM vs aktual, dan tentukan harga jual.
+              </p>
+            </div>
+          </div>
+          <Button variant="primary" size="sm" onClick={() => openAddModal()}>
+            <Plus className="h-3.5 w-3.5" />
+            Tambah HPP
+          </Button>
+        </div>
+
         {feedback && (
           <div
             className={`flex items-center justify-between rounded-md border px-4 py-2.5 text-xs font-medium ${
@@ -422,86 +452,108 @@ export default function HppProdukPage() {
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Figma 5 KPI Cards */}
+        <div className="grid gap-3.5 grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
           <KpiCard
-            label="HPP Tersedia"
-            value={summary.hppTersedia}
+            label="Total produk"
+            value={summary.totalProducts}
             emphasis="primary"
-            helper={`Dari ${summary.totalProducts} SKU aktif`}
+            helper={`Rata-rata margin ${summary.avgMargin}%`}
           />
           <KpiCard
-            label="Siap Dihitung"
+            label="HPP tersedia"
+            value={summary.hppTersedia}
+            helper="Siap acuan harga jual"
+          />
+          <KpiCard
+            label="Siap dihitung"
             value={summary.siapDihitung}
-            helper="BOM lengkap, belum ada HPP aktual"
+            helper="BOM & produksi siap"
           />
           <KpiCard
-            label="Menunggu BOM / Perlu Update"
-            value={summary.menungguBom + summary.perluDiperbarui}
+            label="Menunggu BOM"
+            value={summary.menungguBom}
+            helper={`${summary.menungguDataProduksi} tunggu produksi`}
+          />
+          <KpiCard
+            label="Perlu diperbarui"
+            value={summary.perluDiperbarui}
             emphasis={summary.perluDiperbarui > 0 ? "accent" : "default"}
-            helper={`${summary.menungguBom} tunggu BOM, ${summary.perluDiperbarui} perlu update`}
-          />
-          <KpiCard
-            label="Rata-rata Margin Kotor"
-            value={`${summary.avgMargin}%`}
-            helper="Dihitung dari harga jual aktif"
+            helper="Selisih estimasi > 12%"
           />
         </div>
 
-        {/* Filter Bar */}
-        <div className="flex min-w-0 max-w-full flex-col gap-3 rounded-lg border border-border bg-surface p-3.5">
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <div className="relative min-w-0 flex-1">
+        {/* Figma 4-Column Filter Bar */}
+        <div className="grid min-w-0 max-w-full gap-3 rounded-xl border border-border bg-surface p-4 shadow-card grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-1">
+            <label htmlFor="hpp-search" className="block text-xs font-medium text-text-secondary">
+              Pencarian
+            </label>
+            <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
               <input
+                id="hpp-search"
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama produk atau kode SKU..."
+                placeholder="Nama produk atau SKU..."
                 className="h-10 w-full min-w-0 rounded-md border border-border-input bg-surface pl-9 pr-3 text-base sm:text-sm text-text-primary placeholder:text-text-muted focus:border-action-primary focus:outline-none focus:ring-2 focus:ring-action-primary/20"
               />
             </div>
-            <div className="flex flex-wrap gap-2">
-              <select
-                aria-label="Filter kategori produk"
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="h-10 rounded-md border border-border-input bg-surface px-3 text-sm text-text-primary"
-              >
-                <option value="ALL">Semua Kategori</option>
-                {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Filter periode HPP"
-                value={periodFilter}
-                onChange={(e) => setPeriodFilter(e.target.value)}
-                className="h-10 rounded-md border border-border-input bg-surface px-3 text-sm text-text-primary"
-              >
-                <option value="ALL">Semua Periode</option>
-                {availablePeriods.map((p) => (
-                  <option key={p} value={p}>
-                    Periode {p}
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
-          <div className="max-w-full overflow-x-auto">
-            <Tabs
-              layoutId="hpp-status-filter"
-              activeId={statusFilter}
-              onChange={setStatusFilter}
-              items={[
-                { id: "ALL", label: "Semua", count: items.length },
-                { id: "HPP_TERSEDIA", label: "HPP Tersedia", count: summary.hppTersedia },
-                { id: "SIAP_DIHITUNG", label: "Siap Dihitung", count: summary.siapDihitung },
-                { id: "MENUNGGU_DATA_PRODUKSI", label: "Tunggu Produksi", count: summary.menungguDataProduksi },
-                { id: "MENUNGGU_BOM", label: "Menunggu BOM", count: summary.menungguBom },
-              ]}
-            />
+          <div className="space-y-1">
+            <label htmlFor="hpp-category" className="block text-xs font-medium text-text-secondary">
+              Kategori
+            </label>
+            <select
+              id="hpp-category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="h-10 w-full rounded-md border border-border-input bg-surface px-3 text-sm text-text-primary"
+            >
+              <option value="ALL">Semua Kategori</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="hpp-status" className="block text-xs font-medium text-text-secondary">
+              Status HPP
+            </label>
+            <select
+              id="hpp-status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="h-10 w-full rounded-md border border-border-input bg-surface px-3 text-sm text-text-primary"
+            >
+              <option value="ALL">Semua Status ({items.length})</option>
+              <option value="HPP_TERSEDIA">HPP Tersedia ({summary.hppTersedia})</option>
+              <option value="SIAP_DIHITUNG">Siap Dihitung ({summary.siapDihitung})</option>
+              <option value="MENUNGGU_DATA_PRODUKSI">Menunggu Data Produksi ({summary.menungguDataProduksi})</option>
+              <option value="MENUNGGU_BOM">Menunggu BOM ({summary.menungguBom})</option>
+              <option value="PERLU_DIPERBARUI">Perlu Diperbarui ({summary.perluDiperbarui})</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="hpp-period" className="block text-xs font-medium text-text-secondary">
+              Periode
+            </label>
+            <select
+              id="hpp-period"
+              value={periodFilter}
+              onChange={(e) => setPeriodFilter(e.target.value)}
+              className="h-10 w-full rounded-md border border-border-input bg-surface px-3 text-sm text-text-primary"
+            >
+              <option value="ALL">Semua Periode</option>
+              {availablePeriods.map((p) => (
+                <option key={p} value={p}>
+                  Periode {p}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 

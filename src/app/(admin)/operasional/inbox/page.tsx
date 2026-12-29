@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Plus, Search, Send } from "lucide-react";
+import { MessageSquare, Plus, Search, Send } from "lucide-react";
 import { AppShell } from "@/components/layout";
 import {
   Button,
@@ -11,6 +11,7 @@ import {
   StatusBadge,
 } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
+import { OpsPageHeader } from "../_components/OpsPageHeader";
 
 interface InboxMsg {
   id: string;
@@ -121,20 +122,21 @@ export default function InboxPelangganPage() {
   };
 
   return (
-    <AppShell
-      role="ADMIN_OPERASIONAL"
-      title="Inbox Pelanggan"
-      subtitle="Percakapan omnichannel dan permintaan desain kustom tersimpan di basis data."
-      actions={
-        <Link href="/operasional/orderan?new=1">
-          <Button variant="primary" size="sm">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Buat Pesanan Manual
-          </Button>
-        </Link>
-      }
-    >
+    <AppShell role="ADMIN_OPERASIONAL">
       <PageTransition className="min-w-0 max-w-full space-y-4">
+        <OpsPageHeader
+          icon={<MessageSquare className="h-5 w-5" />}
+          title="Inbox Pelanggan"
+          subtitle="Percakapan omnichannel dan permintaan desain kustom tersimpan di basis data."
+          actions={
+            <Link href="/operasional/orderan?new=1">
+              <Button variant="primary" size="sm">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Buat Pesanan Manual
+              </Button>
+            </Link>
+          }
+        />
         {error && (
           <div className="rounded-xl border border-status-danger/40 bg-[#FCE8E7] px-4 py-3 text-sm text-[#8B2320]">
             {error}

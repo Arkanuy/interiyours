@@ -8,8 +8,9 @@ import {
   Calendar,
   Check,
   CheckCircle2,
-  Edit3,
+  Eye,
   Plus,
+  Search,
   ShoppingCart,
   Wrench,
   X,
@@ -27,6 +28,7 @@ import {
   type ColumnDef,
 } from "@/components/ui";
 import { formatDate, formatNumber, formatRupiah } from "@/lib/utils";
+import { OpsPageHeader } from "../../_components/OpsPageHeader";
 
 interface StpL1Item {
   id: string;
@@ -92,11 +94,11 @@ interface OperatorRow {
 }
 
 const WIZARD_STEPS = [
-  { id: 1, label: "Stok & Penjualan" },
-  { id: 2, label: "Draft STP" },
-  { id: 3, label: "Cek 6 Bahan (Point)" },
+  { id: 1, label: "Stok dan Penjualan" },
+  { id: 2, label: "Draf STP" },
+  { id: 3, label: "Cek Bahan" },
   { id: 4, label: "Cek Kapasitas" },
-  { id: 5, label: "Jadwal Senin-Jumat" },
+  { id: 5, label: "Jadwal Harian" },
   { id: 6, label: "Terbitkan" },
 ];
 
@@ -128,6 +130,10 @@ export default function StpLini1Page() {
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
 
+  // Riwayat filter controls (matching Figma 639:9427)
+  const [searchHistory, setSearchHistory] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<"ALL" | "SELESAI" | "AKTIF">("ALL");
+
   // Detail & Revisi STP Drawer
   const [detailStp, setDetailStp] = React.useState<StpL1Row | null>(null);
   const [revising, setRevising] = React.useState(false);
@@ -138,6 +144,7 @@ export default function StpLini1Page() {
   // Wizard state
   const [wizardOpen, setWizardOpen] = React.useState(false);
   const [step, setStep] = React.useState(1);
+  const [showMatrixDetail, setShowMatrixDetail] = React.useState(true);
   const [weekStart, setWeekStart] = React.useState(() => new Date().toISOString().slice(0, 10));
   const [weekEnd, setWeekEnd] = React.useState(() =>
     new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10)
@@ -190,6 +197,18 @@ export default function StpLini1Page() {
     }
   }, [loadData]);
 
+  const filteredStps = React.useMemo(() => {
+    return stps.filter((s) => {
+      if (statusFilter === "SELESAI" && s.status !== "SELESAI") return false;
+      if (statusFilter === "AKTIF" && s.status === "SELESAI") return false;
+      if (searchHistory.trim()) {
+        const hay = `${s.stpCode} ${s.notes ?? ""}`.toLowerCase();
+        if (!hay.includes(searchHistory.trim().toLowerCase())) return false;
+      }
+      return true;
+    });
+  }, [stps, statusFilter, searchHistory]);
+
   const activePreviewStp = React.useMemo(
     () => stps.find((s) => s.status !== "SELESAI") ?? stps[0] ?? null,
     [stps]
@@ -241,7 +260,7 @@ export default function StpLini1Page() {
       .filter((c) => c.targetQty > 0);
   }, [components, draftQty]);
 
-  // Step 3: Full 6-Material Matrix (MDF6 | MDF3 | KACA | LEM | AMPLAS [fixed 1pt/hr/op = 20pt] | CAT)
+  // Step 3: Full 6-Material Matrix
   const materialValidation = React.useMemo(() => {
     const neededBySku = new Map<string, number>();
     for (const item of selectedComponents) {
@@ -251,8 +270,6 @@ export default function StpLini1Page() {
         (neededBySku.get(item.materialSku) ?? 0) + pts
       );
     }
-
-    // Rule from PDF: Amplas fixed 1 point/hari/operator (4 operator x 5 hari = 20 point/minggu)
     const activeOpCount = Math.max(4, operators.length);
     const amplasFixedPts = selectedComponents.length > 0 ? activeOpCount * 5 : 0;
     neededBySku.set("BB-AMPLAS", amplasFixedPts);
@@ -316,7 +333,6 @@ export default function StpLini1Page() {
     }
   };
 
-  // Step 4: Capacity check across all 4 operator stages (2,100 mins/week per operator)
   const capacityByStage = React.useMemo(() => {
     const maxMinsPerStage = 2100;
     return [1, 2, 3, 4].map((stage) => {
@@ -344,7 +360,6 @@ export default function StpLini1Page() {
     });
   }, [selectedComponents]);
 
-  // Step 5: Daily Mon-Fri distribution
   const dailySchedule = React.useMemo(() => {
     return WORK_DAYS.map((day, dayIdx) => {
       const tasks = selectedComponents.map((c) => {
@@ -434,10 +449,11 @@ export default function StpLini1Page() {
     }
   };
 
+  // Exact Figma columns: ID STP | TANGGAL DIBUAT | JUMLAH SKU | STATUS | AKSI
   const columns: ColumnDef<StpL1Row>[] = [
     {
       key: "stpCode",
-      header: "Kode STP",
+      header: "ID STP",
       sortable: true,
       sortValue: (r) => r.stpCode,
       render: (r) => (
@@ -448,46 +464,31 @@ export default function StpLini1Page() {
     },
     {
       key: "period",
-      header: "Periode Kerja",
+      header: "TANGGAL DIBUAT",
       render: (r) => (
         <span className="whitespace-nowrap text-xs text-text-secondary">
-          {formatDate(r.weekStartDate)} s.d. {formatDate(r.weekEndDate)}
+          {formatDate(r.weekStartDate)}
         </span>
       ),
     },
     {
-      key: "components",
-      header: "Progres",
-      render: (r) => {
-        const target = r.items.reduce((s, i) => s + i.targetQty, 0);
-        const done = r.items.reduce((s, i) => s + i.completedQty, 0);
-        return (
-          <div className="whitespace-nowrap text-sm">
-            <span className="font-semibold tabular-nums text-text-primary">
-              {done}/{target} pcs
-            </span>
-          </div>
-        );
-      },
-    },
-    {
-      key: "totalPoints",
-      header: "Poin",
+      key: "skuCount",
+      header: "JUMLAH SKU",
       align: "right",
       render: (r) => (
-        <span className="whitespace-nowrap font-semibold tabular-nums">
-          {formatNumber(r.totalPoints, 1)} pt
+        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-text-primary">
+          {r.items.length} SKU
         </span>
       ),
     },
     {
       key: "status",
-      header: "Status",
+      header: "STATUS",
       render: (r) => <StatusBadge status={r.status} showDot />,
     },
     {
       key: "actions",
-      header: "Aksi",
+      header: "AKSI",
       align: "right",
       render: (r) => (
         <div
@@ -496,10 +497,11 @@ export default function StpLini1Page() {
         >
           <Button
             size="sm"
-            variant="ghost"
-            onClick={() => openDetailDrawer(r, true)}
+            variant="secondary"
+            onClick={() => openDetailDrawer(r, false)}
           >
-            Revisi
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            Detail
           </Button>
           {r.status === "DRAFT" && (
             <Button
@@ -510,63 +512,47 @@ export default function StpLini1Page() {
               Terbitkan
             </Button>
           )}
-          {r.status === "TERBIT" && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void handleStatusChange(r.id, "BERJALAN")}
-            >
-              Mulai
-            </Button>
-          )}
-          {r.status === "BERJALAN" && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void handleStatusChange(r.id, "SELESAI")}
-            >
-              Selesai
-            </Button>
-          )}
         </div>
       ),
     },
   ];
 
   return (
-    <AppShell
-      role="ADMIN_OPERASIONAL"
-      title="STP Produksi Lini 1"
-      subtitle="Perencanaan komponen mingguan 4-week WMA, matriks 6 bahan (1 pt = 30 x 30 cm), dan revisi STP."
-      actions={
-        wizardOpen ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setWizardOpen(false);
-              setStep(1);
-            }}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Kembali ke Daftar STP
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setWizardOpen(true);
-              setStep(1);
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Buat STP Mingguan (6 Tahap)
-          </Button>
-        )
-      }
-    >
+    <AppShell role="ADMIN_OPERASIONAL">
       <PageTransition className="min-w-0 max-w-full space-y-6">
+        <OpsPageHeader
+          icon={<Wrench className="h-5 w-5" />}
+          title="STP Produksi Lini 1"
+          subtitle="Perencanaan komponen mingguan berbasis 4-week WMA dan standar 1 point = 30 x 30 cm."
+          actions={
+            wizardOpen ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setWizardOpen(false);
+                  setStep(1);
+                }}
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Kembali ke Riwayat STP
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setWizardOpen(true);
+                  setStep(1);
+                }}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Buat STP Lini 1
+              </Button>
+            )
+          }
+        />
+
         {error && (
           <div className="rounded-xl border border-status-danger/40 bg-[#FCE8E7] px-4 py-3 text-sm text-[#8B2320]">
             {error}
@@ -592,7 +578,7 @@ export default function StpLini1Page() {
                 label="QC Pass Rate Historis Lini 1"
                 value={qcPassRatePct}
                 formatter={(v) => `${Math.round(v)}%`}
-                helper="Dipakai untuk koreksi rekomendasi produksi"
+                helper="Koreksi otomatis rekomendasi produksi"
               />
               <KpiCard
                 label="Rekomendasi Komponen Minggu Ini"
@@ -601,11 +587,53 @@ export default function StpLini1Page() {
               />
             </div>
 
-            {/* Figma 2-Column Split Layout: Riwayat STP (Left 8 cols) + Active STP Preview Card (Right 4 cols) */}
+            {/* Figma 639:9427 2-Column Split Layout */}
             <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="min-w-0 lg:col-span-8">
+              {/* Left 8 cols: Riwayat STP Lini 1 Card */}
+              <div className="min-w-0 space-y-4 lg:col-span-8">
+                <div className="rounded-xl border border-border bg-surface p-4 shadow-card space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-semibold text-text-primary">
+                      Riwayat STP Lini 1
+                    </h2>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: "ALL", label: "Semua Status" },
+                          { id: "AKTIF", label: "Berjalan" },
+                          { id: "SELESAI", label: "Selesai" },
+                        ] as const
+                      ).map((pill) => (
+                        <button
+                          key={pill.id}
+                          type="button"
+                          onClick={() => setStatusFilter(pill.id)}
+                          className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                            statusFilter === pill.id
+                              ? "border-brand-dark bg-brand-dark text-white"
+                              : "border-border bg-canvas text-text-primary hover:bg-subtle"
+                          }`}
+                        >
+                          {pill.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="relative w-full sm:max-w-xs">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
+                    <input
+                      type="search"
+                      value={searchHistory}
+                      onChange={(e) => setSearchHistory(e.target.value)}
+                      placeholder="Cari ID STP atau catatan..."
+                      className="h-10 w-full rounded-md border border-border-input bg-surface pl-9 pr-3 text-[15px] sm:text-sm text-text-primary placeholder:text-text-muted focus:border-action-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <DataTable
-                  data={stps}
+                  data={filteredStps}
                   columns={columns}
                   keyExtractor={(r) => r.id}
                   onRowClick={(r) => openDetailDrawer(r, false)}
@@ -619,12 +647,13 @@ export default function StpLini1Page() {
                 />
               </div>
 
+              {/* Right 4 cols: Active STP SKU Preview Card + Full-width BUAT STP CTA */}
               <aside className="min-w-0 lg:col-span-4">
-                <div className="rounded-xl border border-border bg-surface p-5 shadow-card space-y-4">
+                <div className="flex flex-col rounded-xl border border-border bg-surface p-5 shadow-card space-y-4">
                   <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
                     <div>
                       <div className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                        Pratinjau STP Aktif
+                        STP Aktif Minggu Ini
                       </div>
                       <h2 className="mt-0.5 font-mono text-base font-semibold text-text-primary">
                         {activePreviewStp?.stpCode ?? "Belum ada STP"}
@@ -638,94 +667,103 @@ export default function StpLini1Page() {
                   {activePreviewStp ? (
                     <>
                       <div className="text-xs text-text-secondary">
-                        Periode: {formatDate(activePreviewStp.weekStartDate)} s.d.{" "}
+                        {formatDate(activePreviewStp.weekStartDate)} s.d.{" "}
                         {formatDate(activePreviewStp.weekEndDate)} ·{" "}
                         <strong className="text-text-primary">
                           {formatNumber(activePreviewStp.totalPoints, 1)} pt
                         </strong>
                       </div>
                       <div className="divide-y divide-border/80 rounded-lg border border-border">
-                        {activePreviewStp.items.slice(0, 6).map((it) => (
-                          <div
-                            key={it.id}
-                            className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-mono font-semibold text-text-primary">
-                                {it.componentSku}
+                        {activePreviewStp.items.map((it) => {
+                          const isDone = it.completedQty >= it.targetQty;
+                          return (
+                            <div
+                              key={it.id}
+                              className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-mono font-semibold text-text-primary">
+                                  {it.componentSku}
+                                </div>
+                                <div className="truncate text-text-secondary">
+                                  {it.componentName} ({it.completedQty}/{it.targetQty})
+                                </div>
                               </div>
-                              <div className="truncate text-text-secondary">
-                                {it.componentName}
-                              </div>
+                              <StatusBadge
+                                status={isDone ? "SELESAI" : "BERJALAN"}
+                                label={isDone ? "Selesai" : "Belum"}
+                                tone={isDone ? "success" : "warning"}
+                              />
                             </div>
-                            <span className="shrink-0 font-semibold tabular-nums text-text-primary">
-                              {it.completedQty}/{it.targetQty}
-                            </span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          className="flex-1"
-                          onClick={() => openDetailDrawer(activePreviewStp, false)}
-                        >
-                          Detail STP
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          className="flex-1"
-                          onClick={() => openDetailDrawer(activePreviewStp, true)}
-                        >
-                          <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Revisi Target
-                        </Button>
-                      </div>
+
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="w-full"
+                        onClick={() => openDetailDrawer(activePreviewStp, false)}
+                      >
+                        Lihat STP & Revisi
+                      </Button>
                     </>
                   ) : (
                     <p className="text-xs text-text-secondary">
-                      Buat STP mingguan baru untuk melihat rincian target komponen di sini.
+                      Belum ada STP aktif. Klik tombol di bawah untuk memulai wizard 6 tahap.
                     </p>
                   )}
+
+                  <div className="border-t border-border pt-3">
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      className="w-full font-semibold tracking-wide"
+                      onClick={() => {
+                        setWizardOpen(true);
+                        setStep(1);
+                      }}
+                    >
+                      BUAT STP
+                    </Button>
+                  </div>
                 </div>
               </aside>
             </div>
           </>
         ) : (
           <div className="min-w-0 max-w-full space-y-5">
-            {/* Stepper Header */}
-            <div className="min-w-0 max-w-full rounded-xl border border-border bg-surface p-4 shadow-card">
-              <ol className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {/* Figma 687:3181 Dark Teal Pill Stepper Bar */}
+            <div className="min-w-0 max-w-full overflow-x-auto">
+              <ol className="inline-flex min-w-full items-center justify-between gap-1 rounded-full bg-brand-dark p-1.5 shadow-card">
                 {WIZARD_STEPS.map((s) => {
                   const isCurrent = step === s.id;
                   const isDone = step > s.id;
                   return (
-                    <li key={s.id} className="min-w-0">
+                    <li key={s.id} className="shrink-0 flex-1">
                       <button
                         type="button"
                         onClick={() => setStep(s.id)}
-                        className={`flex w-full items-center gap-2 rounded-md border px-3 py-2.5 text-left text-xs transition-colors ${
+                        className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-medium transition-colors ${
                           isCurrent
-                            ? "border-action-primary bg-[#E3F0F2] font-semibold text-[#1D4B53]"
+                            ? "bg-surface text-brand-dark font-semibold shadow-card"
                             : isDone
-                            ? "border-status-success/40 bg-[#E2F3EC] text-[#155339]"
-                            : "border-border bg-canvas/50 text-text-secondary hover:bg-subtle/60"
+                            ? "bg-[#243F44] text-white"
+                            : "text-[#D4E1E3] hover:bg-white/10 hover:text-white"
                         }`}
                       >
                         <span
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-xs font-semibold ${
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                             isCurrent
-                              ? "bg-action-primary text-white"
+                              ? "bg-brand-dark text-white"
                               : isDone
                               ? "bg-status-success text-white"
-                              : "bg-subtle text-text-secondary"
+                              : "bg-white/15 text-white"
                           }`}
                         >
-                          {isDone ? <Check className="h-3.5 w-3.5" /> : s.id}
+                          {isDone ? <Check className="h-3 w-3" /> : s.id}
                         </span>
-                        <span className="truncate">{s.label}</span>
+                        <span>{s.label}</span>
                       </button>
                     </li>
                   );
@@ -737,15 +775,13 @@ export default function StpLini1Page() {
             <div className="min-w-0 max-w-full rounded-xl border border-border bg-surface p-5 shadow-card">
               {step === 1 && (
                 <div className="min-w-0 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-semibold text-text-primary">
-                        Tahap 1: Rekomendasi Produksi (4-Week WMA + QC Pass Rate)
-                      </h2>
-                      <p className="text-xs text-text-secondary">
-                        PD = 40% M1 + 30% M2 + 20% M3 + 10% M4 · RP = MAX(0, PD + PP + SP - ST - PS) / QC Pass Rate ({qcPassRatePct}%).
-                      </p>
-                    </div>
+                  <div>
+                    <h2 className="text-base font-semibold text-text-primary">
+                      Tahap 1: Stok dan Penjualan (4-Week WMA + QC Pass Rate)
+                    </h2>
+                    <p className="text-xs text-text-secondary">
+                      PD = 40% M1 + 30% M2 + 20% M3 + 10% M4 · RP = MAX(0, PD + PP + SP - ST - PS) / QC Pass Rate ({qcPassRatePct}%).
+                    </p>
                   </div>
                   <div className="w-full max-w-full overflow-x-auto rounded-lg border border-border">
                     <table className="w-full text-left text-sm">
@@ -797,7 +833,7 @@ export default function StpLini1Page() {
                   <div className="flex flex-wrap items-end justify-between gap-4">
                     <div>
                       <h2 className="text-base font-semibold text-text-primary">
-                        Tahap 2: Susun Draft Target STP
+                        Tahap 2: Draf Target STP Lini 1
                       </h2>
                       <p className="text-xs text-text-secondary">
                         Tentukan periode minggu kerja dan sesuaikan jumlah target tiap komponen.
@@ -897,76 +933,109 @@ export default function StpLini1Page() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-base font-semibold text-text-primary">
-                        Tahap 3: Matriks 6 Bahan Baku (1 pt = 30 x 30 cm)
+                        Cek Ketersediaan Bahan Baku (1 pt = 30 x 30 cm)
                       </h2>
                       <p className="text-xs text-text-secondary">
-                        Cek 6 bahan inti (MDF 6mm, MDF 3mm, Kaca 5mm, Lem Fox, Amplas tetap 1 pt/hari/operator, Cat).
+                        6 bahan inti (BB-MDF-H-06, BB-MDF-H-03, BB-KACA-05, BB-LEM, BB-AMPLAS, BB-CAT-HT).
                       </p>
                     </div>
-                    {hasMaterialShortage ? (
-                      <StatusBadge status="MENDESAK" label="Ada Kekurangan Bahan" tone="danger" showDot />
-                    ) : (
-                      <StatusBadge status="LOLOS" label="Semua 6 Bahan Cukup" tone="success" showDot />
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setShowMatrixDetail((v) => !v)}
+                      >
+                        {showMatrixDetail ? "Ringkas Matriks" : "Lihat Detail"}
+                      </Button>
+                      {hasMaterialShortage ? (
+                        <StatusBadge status="MENDESAK" label="Ada Kekurangan" tone="danger" showDot />
+                      ) : (
+                        <StatusBadge status="LOLOS" label="Semua 6 Bahan Cukup" tone="success" showDot />
+                      )}
+                    </div>
                   </div>
 
-                  <div className="w-full max-w-full overflow-x-auto rounded-lg border border-border">
-                    <table className="w-full text-left text-sm">
-                      <thead className="border-b border-border bg-subtle/60 text-xs text-text-secondary">
-                        <tr>
-                          <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Bahan Inti (6 Matriks)</th>
-                          <th className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold">Konversi</th>
-                          <th className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold">Dibutuhkan</th>
-                          <th className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold">Tersedia</th>
-                          <th className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold">Selisih</th>
-                          <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/80">
-                        {materialValidation.map((m) => (
-                          <tr key={m.sku}>
-                            <td className="px-3.5 py-2.5">
-                              <div className="font-mono text-xs font-semibold text-text-primary">
-                                {m.sku} · {m.shortLabel}
-                              </div>
-                              <div className="text-xs text-text-secondary">
-                                {m.name}
-                              </div>
-                            </td>
-                            <td className="whitespace-nowrap px-3.5 py-2.5 text-right text-xs tabular-nums text-text-secondary">
-                              {m.pointsPerUnit} pt / {m.unit}
-                            </td>
-                            <td className="whitespace-nowrap px-3.5 py-2.5 text-right font-medium tabular-nums">
-                              {formatNumber(m.neededPoints, 1)} pt
-                              <div className="text-xs text-text-secondary">
-                                ({m.neededUnits} {m.unit})
-                              </div>
-                            </td>
-                            <td className="whitespace-nowrap px-3.5 py-2.5 text-right font-medium tabular-nums">
-                              {formatNumber(m.availablePoints, 1)} pt
-                              <div className="text-xs text-text-secondary">
-                                ({m.stockUnit} {m.unit})
-                              </div>
-                            </td>
-                            <td
-                              className={`whitespace-nowrap px-3.5 py-2.5 text-right font-semibold tabular-nums ${
-                                m.sufficient ? "text-status-success" : "text-status-danger"
-                              }`}
-                            >
-                              {m.diffPoints >= 0 ? "+" : ""}
-                              {formatNumber(m.diffPoints, 1)} pt
-                            </td>
-                            <td className="whitespace-nowrap px-3.5 py-2.5">
-                              <StatusBadge
-                                status={m.sufficient ? "LOLOS" : "REJECT"}
-                                label={m.sufficient ? "Cukup" : "Kurang"}
-                              />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  {/* 6-col compact status summary strip */}
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                    {materialValidation.map((m) => (
+                      <div
+                        key={m.sku}
+                        className="rounded-lg border border-border bg-canvas/50 p-3 text-xs"
+                      >
+                        <div className="font-mono font-semibold text-text-primary">
+                          {m.shortLabel}
+                        </div>
+                        <div className="mt-1 tabular-nums text-text-secondary">
+                          Butuh {formatNumber(m.neededPoints, 1)} pt
+                        </div>
+                        <div
+                          className={`mt-1 font-semibold tabular-nums ${
+                            m.sufficient ? "text-status-success" : "text-status-danger"
+                          }`}
+                        >
+                          {m.sufficient ? "Cukup" : `Kurang ${Math.abs(m.diffPoints)} pt`}
+                        </div>
+                      </div>
+                    ))}
                   </div>
+
+                  {showMatrixDetail && (
+                    <div className="w-full max-w-full overflow-x-auto rounded-lg border border-border">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-border bg-subtle/60 text-xs text-text-secondary">
+                          <tr>
+                            <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">SKU & Bahan</th>
+                            <th className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold">Konversi</th>
+                            <th className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold">Dibutuhkan</th>
+                            <th className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold">Tersedia</th>
+                            <th className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold">Selisih</th>
+                            <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/80">
+                          {materialValidation.map((m) => (
+                            <tr key={m.sku}>
+                              <td className="px-3.5 py-2.5">
+                                <div className="font-mono text-xs font-semibold text-text-primary">
+                                  {m.sku}
+                                </div>
+                                <div className="text-xs text-text-secondary">{m.name}</div>
+                              </td>
+                              <td className="whitespace-nowrap px-3.5 py-2.5 text-right text-xs tabular-nums text-text-secondary">
+                                {m.pointsPerUnit} pt / {m.unit}
+                              </td>
+                              <td className="whitespace-nowrap px-3.5 py-2.5 text-right font-medium tabular-nums">
+                                {formatNumber(m.neededPoints, 1)} pt
+                                <div className="text-xs text-text-secondary">
+                                  ({m.neededUnits} {m.unit})
+                                </div>
+                              </td>
+                              <td className="whitespace-nowrap px-3.5 py-2.5 text-right font-medium tabular-nums">
+                                {formatNumber(m.availablePoints, 1)} pt
+                                <div className="text-xs text-text-secondary">
+                                  ({m.stockUnit} {m.unit})
+                                </div>
+                              </td>
+                              <td
+                                className={`whitespace-nowrap px-3.5 py-2.5 text-right font-semibold tabular-nums ${
+                                  m.sufficient ? "text-status-success" : "text-status-danger"
+                                }`}
+                              >
+                                {m.diffPoints >= 0 ? "+" : ""}
+                                {formatNumber(m.diffPoints, 1)} pt
+                              </td>
+                              <td className="whitespace-nowrap px-3.5 py-2.5">
+                                <StatusBadge
+                                  status={m.sufficient ? "LOLOS" : "REJECT"}
+                                  label={m.sufficient ? "Cukup" : "Kurang"}
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
 
                   {hasMaterialShortage && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#DFB984] bg-[#FBF0DF] px-4 py-3 text-xs text-[#784812]">
@@ -1046,7 +1115,7 @@ export default function StpLini1Page() {
                 <div className="space-y-4">
                   <div>
                     <h2 className="text-base font-semibold text-text-primary">
-                      Tahap 5: Distribusi Jadwal Harian Senin sampai Jumat
+                      Tahap 5: Jadwal Harian Senin sampai Jumat
                     </h2>
                     <p className="text-xs text-text-secondary">
                       Target mingguan dibagi merata dan disimpan bersama STP untuk dipantau Koordinator Lini 1.
@@ -1142,45 +1211,45 @@ export default function StpLini1Page() {
                 </div>
               )}
 
-              {/* Wizard Navigation Footer */}
+              {/* Bottom KEMBALI / LANJUTKAN bar */}
               <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                 <Button
                   variant="secondary"
-                  size="sm"
+                  size="md"
                   disabled={step === 1}
                   onClick={() => setStep((s) => Math.max(1, s - 1))}
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  Sebelumnya
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  KEMBALI
                 </Button>
 
                 {step < 6 ? (
                   <Button
                     variant="primary"
-                    size="sm"
+                    size="md"
                     disabled={step === 2 && selectedComponents.length === 0}
                     onClick={() => setStep((s) => Math.min(6, s + 1))}
                   >
-                    Lanjut ke Tahap {step + 1}
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    LANJUTKAN
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     <Button
                       variant="secondary"
-                      size="sm"
+                      size="md"
                       loading={publishing}
                       onClick={() => void handlePublish("DRAFT")}
                     >
-                      Simpan Draf
+                      SIMPAN DRAF
                     </Button>
                     <Button
                       variant="primary"
-                      size="sm"
+                      size="md"
                       loading={publishing}
                       onClick={() => void handlePublish("TERBIT")}
                     >
-                      Terbitkan STP Lini 1
+                      TERBITKAN STP
                     </Button>
                   </div>
                 )}
@@ -1238,7 +1307,7 @@ export default function StpLini1Page() {
                     variant="secondary"
                     onClick={() => setRevising((v) => !v)}
                   >
-                    {revising ? "Batal Revisi" : "Ubah Target"}
+                    {revising ? "Batal Revisi" : "Revisi Target"}
                   </Button>
                 </div>
 

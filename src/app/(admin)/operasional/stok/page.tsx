@@ -27,6 +27,7 @@ import {
   type ColumnDef,
 } from "@/components/ui";
 import { formatDate, formatNumber, formatRupiah } from "@/lib/utils";
+import { OpsPageHeader } from "../_components/OpsPageHeader";
 
 interface MaterialRow {
   id: string;
@@ -853,28 +854,29 @@ export default function StokPengadaanPage() {
   ];
 
   return (
-    <AppShell
-      role="ADMIN_OPERASIONAL"
-      title="Stok, Supplier & Pengadaan"
-      subtitle="Kelola bahan baku, stok setengah jadi Lini 1, master supplier, pengajuan PR, dan penerimaan PO (penuh/parsial)."
-      actions={
-        <>
-          <Button variant="secondary" size="sm" onClick={() => setSupOpen(true)}>
-            <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Tambah Supplier
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => setPrOpen(true)}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Ajukan Pengadaan
-          </Button>
-          <Button variant="primary" size="sm" onClick={() => openCreatePoFromPr()}>
-            <Truck className="h-3.5 w-3.5" aria-hidden="true" />
-            Buat PO Baru
-          </Button>
-        </>
-      }
-    >
+    <AppShell role="ADMIN_OPERASIONAL">
       <PageTransition className="min-w-0 max-w-full space-y-5">
+        <OpsPageHeader
+          icon={<Layers className="h-5 w-5" />}
+          title="Stok, Supplier & Pengadaan"
+          subtitle="Kelola bahan baku, stok setengah jadi Lini 1, master supplier, pengajuan PR, dan penerimaan PO (penuh/parsial)."
+          actions={
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setSupOpen(true)}>
+                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Tambah Supplier
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setPrOpen(true)}>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Ajukan Pengadaan
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => openCreatePoFromPr()}>
+                <Truck className="h-3.5 w-3.5" aria-hidden="true" />
+                Buat PO Baru
+              </Button>
+            </>
+          }
+        />
         {error && (
           <div className="rounded-xl border border-status-danger/40 bg-[#FCE8E7] px-4 py-3 text-sm text-[#8B2320]">
             {error}

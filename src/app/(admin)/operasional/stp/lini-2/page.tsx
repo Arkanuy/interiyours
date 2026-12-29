@@ -5,9 +5,12 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
-  Plus,
+  Clock,
+  Eye,
   ShieldAlert,
+  ShoppingBag,
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout";
@@ -25,6 +28,7 @@ import {
   type ColumnDef,
 } from "@/components/ui";
 import { formatDate, formatNumber } from "@/lib/utils";
+import { OpsPageHeader } from "../../_components/OpsPageHeader";
 
 interface BomItemInfo {
   id: string;
@@ -95,10 +99,22 @@ interface StpL2Row {
   }>;
 }
 
-const BATCH_LABELS: Record<string, string> = {
-  B01: "Batch 1 (12:00-07:00)",
-  B02: "Batch 2 (07:00-12:00)",
-  T01: "Tambahan / Kustom",
+const BATCH_INFO: Record<
+  "B01" | "B02" | "T01",
+  { label: string; cutoff: string }
+> = {
+  B01: {
+    label: "Batch 1",
+    cutoff: "Pesanan 12.00 – 07.00 keesokan harinya",
+  },
+  B02: {
+    label: "Batch 2",
+    cutoff: "Pesanan 07.00 – 12.00 hari yang sama",
+  },
+  T01: {
+    label: "Tambahan",
+    cutoff: "Pesanan kustom, urgent, atau di luar batch reguler",
+  },
 };
 
 export default function StpLini2Page() {
@@ -117,7 +133,7 @@ export default function StpLini2Page() {
   // Detail Drawer
   const [detailStp, setDetailStp] = React.useState<StpL2Row | null>(null);
 
-  // Batch Allocation Wizard state
+  // Inline Alokasi Pesanan & Batch Wizard state
   const [wizardOpen, setWizardOpen] = React.useState(false);
   const [batch, setBatch] = React.useState<"B01" | "B02" | "T01">("B01");
   const [cutOffFilter, setCutOffFilter] = React.useState<"ALL" | "B01" | "B02" | "T01">("ALL");
@@ -147,7 +163,6 @@ export default function StpLini2Page() {
       if (json.channelSummary) setChannelSummary(json.channelSummary);
       setLini1Stock(json.lini1StockByComponent);
 
-      // Seed default full remaining allocation per item
       const nextAlloc: Record<string, number> = {};
       for (const ord of json.eligibleOrders) {
         for (const it of ord.items) {
@@ -182,7 +197,6 @@ export default function StpLini2Page() {
     );
   };
 
-  // Validate BOM & live SemiFinishedStock availability using partial allocation quantities
   const bomValidation = React.useMemo(() => {
     const selected = eligibleOrders.filter((o) => selectedIds.includes(o.id));
     const reqMap = new Map<
@@ -283,26 +297,27 @@ export default function StpLini2Page() {
     }
   };
 
+  // KPIs matching Figma 699:14415
+  const allocatedOrdersCount = stps.reduce((s, stp) => s + stp.orders.length, 0);
+  const totalOrdersCount = allocatedOrdersCount + eligibleOrders.length;
+  const activeStpCount = stps.filter((s) => s.status !== "SELESAI").length;
+
+  // Exact Figma columns: ID STP | TANGGAL DIBUAT | ALOKASI | JUMLAH ORDER | STATUS | AKSI
   const columns: ColumnDef<StpL2Row>[] = [
     {
       key: "stpCode",
-      header: "Kode STP Lini 2",
+      header: "ID STP",
       sortable: true,
       sortValue: (r) => r.stpCode,
       render: (r) => (
-        <div className="whitespace-nowrap">
-          <div className="font-mono text-xs font-semibold text-action-primary">
-            {r.stpCode}
-          </div>
-          <div className="text-xs text-text-secondary">
-            {BATCH_LABELS[r.batch] ?? r.batch}
-          </div>
-        </div>
+        <span className="whitespace-nowrap font-mono text-xs font-semibold text-action-primary">
+          {r.stpCode}
+        </span>
       ),
     },
     {
       key: "date",
-      header: "Tanggal Produksi",
+      header: "TANGGAL DIBUAT",
       render: (r) => (
         <span className="whitespace-nowrap text-xs text-text-secondary">
           {formatDate(r.productionDate)}
@@ -310,92 +325,53 @@ export default function StpLini2Page() {
       ),
     },
     {
-      key: "orders",
-      header: "Pesanan & Progres",
-      render: (r) => {
-        const done = r.orders.filter((o) => o.assemblyStatus === "SELESAI").length;
-        const customCount = r.orders.filter((o) => o.order.isCustom).length;
-        return (
-          <div className="text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold tabular-nums text-text-primary">
-                {done} / {r.orders.length} order selesai
-              </span>
-              {customCount > 0 && (
-                <span className="rounded-sm border border-[#DFB984] bg-[#FBF0DF] px-1.5 py-0.5 text-xs font-medium text-[#784812]">
-                  {customCount} Kustom
-                </span>
-              )}
-            </div>
-            <div className="mt-0.5 text-xs text-text-secondary">
-              {r.orders.slice(0, 3).map((o) => o.order.orderCode).join(", ")}
-              {r.orders.length > 3 ? ` +${r.orders.length - 3}` : ""}
-            </div>
-          </div>
-        );
-      },
+      key: "alokasi",
+      header: "ALOKASI",
+      render: (r) => (
+        <span className="whitespace-nowrap rounded-sm border border-border bg-subtle px-2 py-0.5 text-xs font-medium text-text-primary">
+          {BATCH_INFO[r.batch]?.label ?? r.batch}
+        </span>
+      ),
     },
     {
-      key: "qc",
-      header: "Item QC",
+      key: "orders",
+      header: "JUMLAH ORDER",
+      align: "right",
       render: (r) => {
-        const lolos = r.qcChecks.filter((q) => q.result === "LOLOS").length;
-        const rework = r.qcChecks.filter((q) => q.result === "REWORK").length;
+        const done = r.orders.filter((o) => o.assemblyStatus === "SELESAI").length;
         return (
-          <div className="whitespace-nowrap text-xs tabular-nums">
-            <span className="text-status-success font-semibold">{lolos} Lolos</span>
-            <span className="ml-1.5 text-text-secondary">/ {r.qcChecks.length} item</span>
-            {rework > 0 && (
-              <span className="ml-2 text-status-danger font-semibold">
-                {rework} Rework
-              </span>
-            )}
+          <div className="whitespace-nowrap text-sm tabular-nums">
+            <span className="font-semibold text-text-primary">{r.orders.length} order</span>
+            <span className="ml-1.5 text-xs text-text-secondary">({done} selesai)</span>
           </div>
         );
       },
     },
     {
       key: "status",
-      header: "Status",
+      header: "STATUS",
       render: (r) => <StatusBadge status={r.status} showDot />,
     },
     {
       key: "actions",
-      header: "Aksi",
+      header: "AKSI",
       align: "right",
       render: (r) => (
         <div
           className="flex flex-wrap justify-end gap-1.5"
           onClick={(e) => e.stopPropagation()}
         >
-          <Button size="sm" variant="ghost" onClick={() => setDetailStp(r)}>
+          <Button size="sm" variant="secondary" onClick={() => setDetailStp(r)}>
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
             Detail
           </Button>
           {r.status === "TERBIT" && (
             <Button
               size="sm"
-              variant="secondary"
+              variant="primary"
               onClick={() => void handleStatusChange(r.id, "PERAKITAN")}
             >
               Mulai Rakit
-            </Button>
-          )}
-          {r.status === "PERAKITAN" && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void handleStatusChange(r.id, "QC")}
-            >
-              Masuk QC
-            </Button>
-          )}
-          {r.status === "QC" && (
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => void handleStatusChange(r.id, "SELESAI")}
-            >
-              Selesaikan
             </Button>
           )}
         </div>
@@ -404,95 +380,132 @@ export default function StpLini2Page() {
   ];
 
   return (
-    <AppShell
-      role="ADMIN_OPERASIONAL"
-      title="STP Produksi Lini 2"
-      subtitle="Alokasi pesanan per batch perakitan dengan validasi keras stok setengah jadi Lini 1 & bahan perakitan."
-      actions={
-        wizardOpen ? (
-          <Button variant="secondary" size="sm" onClick={() => setWizardOpen(false)}>
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Kembali ke Daftar Batch
-          </Button>
-        ) : (
-          <Button variant="primary" size="sm" onClick={() => setWizardOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Alokasi Batch Baru
-          </Button>
-        )
-      }
-    >
+    <AppShell role="ADMIN_OPERASIONAL">
       <PageTransition className="min-w-0 max-w-full space-y-6">
+        <OpsPageHeader
+          icon={<ClipboardList className="h-5 w-5" />}
+          title="STP Produksi Lini 2"
+          subtitle="Alokasi pesanan per batch perakitan (Batch 1, Batch 2, Tambahan) dengan validasi stok keras."
+          actions={
+            wizardOpen ? (
+              <Button variant="secondary" size="sm" onClick={() => setWizardOpen(false)}>
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Kembali ke Daftar STP Lini 2
+              </Button>
+            ) : undefined
+          }
+        />
+
         {error && (
           <div className="rounded-xl border border-status-danger/40 bg-[#FCE8E7] px-4 py-3 text-sm text-[#8B2320]">
             {error}
           </div>
         )}
 
-        {/* Channel Breakdown Strip */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-border bg-surface px-4 py-3 shadow-card">
-            <div className="text-xs text-text-secondary">Antrean Shopee</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-text-primary">
-              {channelSummary.SHOPEE}
-            </div>
-          </div>
-          <div className="rounded-xl border border-border bg-surface px-4 py-3 shadow-card">
-            <div className="text-xs text-text-secondary">Antrean Tokopedia</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-text-primary">
-              {channelSummary.TOKOPEDIA}
-            </div>
-          </div>
-          <div className="rounded-xl border border-border bg-surface px-4 py-3 shadow-card">
-            <div className="text-xs text-text-secondary">Antrean TikTok Shop</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-text-primary">
-              {channelSummary.TIKTOK_SHOP}
-            </div>
-          </div>
-          <div className="rounded-xl border border-border bg-surface px-4 py-3 shadow-card">
-            <div className="text-xs text-text-secondary">WhatsApp & Studio</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-text-primary">
-              {channelSummary.MANUAL}
-            </div>
-          </div>
+        {/* 4 Figma 699:14415 KPI Cards */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <KpiCard
+            label="Semua Orderan"
+            value={totalOrdersCount}
+            helper="Order aktif & dalam batch"
+            emphasis="primary"
+            icon={<ShoppingBag className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="Order Dialokasikan"
+            value={allocatedOrdersCount}
+            helper="Sudah masuk STP Lini 2"
+            icon={<ClipboardCheck className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="Order Belum Dialokasikan"
+            value={eligibleOrders.length}
+            helper="Siap dipilih ke batch"
+            emphasis={eligibleOrders.length > 0 ? "accent" : "default"}
+            icon={<Clock className="h-4 w-4" />}
+          />
+          <KpiCard
+            label="STP Berjalan"
+            value={activeStpCount}
+            helper={`Total ${stps.length} STP Lini 2`}
+            icon={<ClipboardList className="h-4 w-4" />}
+          />
         </div>
 
         {!wizardOpen ? (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <KpiCard
-                label="Pesanan Menunggu Alokasi Batch"
-                value={eligibleOrders.length}
-                helper="Siap dimasukkan ke STP Lini 2"
-                emphasis={eligibleOrders.length > 0 ? "accent" : "default"}
-                icon={<ClipboardList className="h-4 w-4" />}
-              />
-              <KpiCard
-                label="Batch Lini 2 Aktif"
-                value={stps.filter((s) => s.status !== "SELESAI").length}
-                helper={`Total ${stps.length} batch tercatat`}
-                emphasis="primary"
-              />
-              <KpiCard
-                label="Total Pesanan Dalam Batch"
-                value={stps.reduce((s, stp) => s + stp.orders.length, 0)}
-                helper="Seluruh pesanan teralokasi"
-              />
-            </div>
+            {/* Figma 699:14415 Inline Alokasi Pesanan Card */}
+            <section className="rounded-xl border border-border bg-surface p-5 shadow-card space-y-4">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="space-y-2">
+                  <h2 className="text-base font-semibold text-text-primary">
+                    Alokasi Pesanan
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(["B01", "B02", "T01"] as const).map((bKey) => (
+                      <button
+                        key={bKey}
+                        type="button"
+                        onClick={() => {
+                          setBatch(bKey);
+                          setCutOffFilter(bKey);
+                        }}
+                        className={`rounded-md border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                          batch === bKey
+                            ? "border-brand-dark bg-brand-dark text-white"
+                            : "border-border bg-canvas text-text-primary hover:bg-subtle"
+                        }`}
+                      >
+                        {BATCH_INFO[bKey].label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-text-secondary">
+                    {BATCH_INFO[batch].cutoff}
+                  </p>
+                </div>
 
-            <DataTable
-              data={stps}
-              columns={columns}
-              keyExtractor={(r) => r.id}
-              onRowClick={(r) => setDetailStp(r)}
-              emptyTitle={loading ? "Memuat batch Lini 2..." : "Belum ada STP Lini 2"}
-              emptyDescription="Buat alokasi batch baru untuk pesanan yang menunggu perakitan."
-              emptyAction={
-                <Button size="sm" onClick={() => setWizardOpen(true)}>
-                  Alokasi Batch Baru
-                </Button>
-              }
-            />
+                <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                  <span className="rounded-md border border-border bg-canvas px-3 py-1.5 text-xs font-medium text-text-primary">
+                    Shopee: <strong className="tabular-nums">{channelSummary.SHOPEE}</strong>
+                  </span>
+                  <span className="rounded-md border border-border bg-canvas px-3 py-1.5 text-xs font-medium text-text-primary">
+                    Tokopedia: <strong className="tabular-nums">{channelSummary.TOKOPEDIA}</strong>
+                  </span>
+                  <span className="rounded-md border border-border bg-canvas px-3 py-1.5 text-xs font-medium text-text-primary">
+                    TikTok Shop: <strong className="tabular-nums">{channelSummary.TIKTOK_SHOP}</strong>
+                  </span>
+                  <span className="rounded-md border border-border bg-canvas px-3 py-1.5 text-xs font-medium text-text-primary">
+                    Manual: <strong className="tabular-nums">{channelSummary.MANUAL}</strong>
+                  </span>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={() => {
+                      setCutOffFilter("ALL");
+                      setWizardOpen(true);
+                    }}
+                  >
+                    Pilih Pesanan
+                  </Button>
+                </div>
+              </div>
+            </section>
+
+            {/* Daftar STP Lini 2 Table */}
+            <section className="space-y-3">
+              <h2 className="text-base font-semibold text-text-primary">
+                Daftar STP Lini 2
+              </h2>
+              <DataTable
+                data={stps}
+                columns={columns}
+                keyExtractor={(r) => r.id}
+                onRowClick={(r) => setDetailStp(r)}
+                emptyTitle={loading ? "Memuat batch Lini 2..." : "Belum ada STP Lini 2"}
+                emptyDescription="Klik Pilih Pesanan pada panel Alokasi Pesanan di atas untuk membuat STP baru."
+              />
+            </section>
           </>
         ) : (
           /* Alokasi Batch Wizard */
@@ -626,7 +639,6 @@ export default function StpLini2Page() {
                             </div>
                           </label>
 
-                          {/* Per-item partial allocation controls */}
                           <div className="mt-2.5 space-y-1.5 pl-7">
                             {ord.items.map((it) => {
                               const rem = Math.max(0, it.qty - it.allocatedQty);
@@ -746,7 +758,7 @@ export default function StpLini2Page() {
                   <div className="flex items-start gap-2.5 rounded-lg border border-status-danger/40 bg-[#FCE8E7] p-3.5 text-xs text-[#8B2320]">
                     <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>
-                      <strong>Penerbitan diblokir:</strong> Stok setengah jadi Lini 1 atau bahan perakitan Lini 2 tidak mencukupi. Kurangi jumlah alokasi parsial, keluarkan pesanan, atau selesaikan STP Lini 1 terlebih dahulu.
+                      <strong>Penerbitan diblokir:</strong> Stok setengah jadi Lini 1 atau bahan perakitan Lini 2 tidak mencukupi. Kurangi alokasi parsial atau selesaikan STP Lini 1 terlebih dahulu.
                     </span>
                   </div>
                 )}
@@ -801,7 +813,7 @@ export default function StpLini2Page() {
                     <StatusBadge status={detailStp.status} showDot />
                   </div>
                   <p className="mt-1 text-xs text-text-secondary">
-                    {BATCH_LABELS[detailStp.batch]} · {formatDate(detailStp.productionDate)}
+                    {BATCH_INFO[detailStp.batch]?.label} · {formatDate(detailStp.productionDate)}
                   </p>
                 </div>
                 <button
