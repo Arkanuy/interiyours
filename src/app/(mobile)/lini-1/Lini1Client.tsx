@@ -25,6 +25,7 @@ import {
   EmptyState,
   AnimatedNumber,
   STUDIO_EASE,
+  useConfirm,
 } from "@/components/ui";
 import type { SessionUser } from "@/lib/auth";
 import { cn, formatDate, formatDateTime, formatNumber } from "@/lib/utils";
@@ -70,6 +71,7 @@ function formatTimeShort(dateStr: string): string {
 }
 
 export function Lini1Client({ user }: { user: SessionUser | null }) {
+  const confirm = useConfirm();
   const [tab, setTab] = React.useState<Lini1Tab>("dashboard");
   const [data, setData] = React.useState<Lini1Payload | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -163,6 +165,9 @@ export function Lini1Client({ user }: { user: SessionUser | null }) {
   };
 
   const handleSubmitDailyReport = async (isDraft: boolean) => {
+    const ok = await confirm({ title: isDraft ? "Simpan draft laporan harian?" : "Kirim laporan produksi harian?", description: isDraft ? "Laporan akan disimpan sebagai draft sementara." : "Hasil produksi akan dikirim dan stok bahan baku dipotong.", confirmLabel: isDraft ? "Ya, Simpan Draft" : "Ya, Kirim Laporan" });
+    if (!ok) return;
+
     if (!activeStp || !selectedStpItem) return;
     if (isDraft) {
       showNotice("Draft laporan harian disimpan lokal. Tekan Kirim Laporan untuk mencatat ke STP.");
@@ -210,6 +215,9 @@ export function Lini1Client({ user }: { user: SessionUser | null }) {
 
   const handleSubmitQc = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Simpan hasil pemeriksaan QC?", description: "Hasil lolos/rework/gagal akan tercatat dan stok setengah jadi diperbarui.", confirmLabel: "Ya, Simpan QC", tone: "warning" });
+    if (!ok) return;
+
     if (!selectedQcItem) return;
     setSubmitting(true);
     setError(null);
@@ -251,6 +259,9 @@ export function Lini1Client({ user }: { user: SessionUser | null }) {
 
   const handleSubmitProcurement = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Ajukan pengadaan bahan baku?", description: "Permintaan akan dikirim ke Admin Operasional.", confirmLabel: "Ya, Ajukan" });
+    if (!ok) return;
+
     if (!selectedMaterial) return;
     setSubmitting(true);
     setError(null);
@@ -280,6 +291,9 @@ export function Lini1Client({ user }: { user: SessionUser | null }) {
   };
 
   const handleAttendance = async (employeeId: string, status: string) => {
+    const ok = await confirm({ title: "Perbarui absensi operator?", description: `Status kehadiran akan diubah menjadi ${status}.`, confirmLabel: "Ya, Simpan" });
+    if (!ok) return;
+
     setBusyId(employeeId);
     try {
       const res = await fetch("/api/produksi/lini-1", {

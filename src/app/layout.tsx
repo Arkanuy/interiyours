@@ -6,6 +6,7 @@ import {
   JetBrains_Mono,
 } from "next/font/google";
 import "./globals.css";
+import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -54,7 +55,7 @@ export default function RootLayout({
       className={`${plusJakarta.variable} ${montserrat.variable} ${dancingScript.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen bg-canvas font-sans text-text-primary antialiased">
-        {children}
+        <ConfirmProvider>{children}</ConfirmProvider>
       </body>
     </html>
   );

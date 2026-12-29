@@ -24,6 +24,7 @@ import { DEMO_ACCOUNTS, ROLE_LABELS, type SessionUser } from "@/lib/auth";
 import { getWorkshopTabs, type NavItem } from "@/lib/navigation";
 import { InteriyoursLogo } from "@/components/ui/Logo";
 import { NotificationBell } from "@/components/ui/NotificationBell";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const MOBILE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   "layout-dashboard": LayoutDashboard,
@@ -69,6 +70,7 @@ export function MobileShell({
 }: MobileShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const confirm = useConfirm();
   const [desktopRoleMenuOpen, setDesktopRoleMenuOpen] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [switching, setSwitching] = React.useState(false);
@@ -80,6 +82,18 @@ export function MobileShell({
     DEMO_ACCOUNTS[2];
 
   const handleSwitchRole = async (targetRole: Role) => {
+    if (targetRole === role) {
+      setDesktopRoleMenuOpen(false);
+      setMobileMenuOpen(false);
+      return;
+    }
+    const ok = await confirm({
+      title: `Ganti peran ke ${ROLE_LABELS[targetRole]}?`,
+      description: `Anda akan berpindah dari sesi ${ROLE_LABELS[role]} ke halaman ${ROLE_LABELS[targetRole]}.`,
+      confirmLabel: "Ya, Ganti Peran",
+      tone: "warning",
+    });
+    if (!ok) return;
     setSwitching(true);
     setDesktopRoleMenuOpen(false);
     setMobileMenuOpen(false);
@@ -100,6 +114,13 @@ export function MobileShell({
   };
 
   const handleLogout = async () => {
+    const ok = await confirm({
+      title: "Keluar dari akun?",
+      description: `Sesi ${activeUser.name} (${ROLE_LABELS[role]}) akan diakhiri dan Anda akan diarahkan ke halaman login.`,
+      confirmLabel: "Ya, Keluar",
+      tone: "logout",
+    });
+    if (!ok) return;
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();

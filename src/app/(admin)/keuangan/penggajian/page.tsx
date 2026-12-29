@@ -21,6 +21,7 @@ import {
   AnimatedCard,
   KpiCard,
   EmptyState,
+  useConfirm,
 } from "@/components/ui";
 import { formatDate, formatRupiah } from "@/lib/utils";
 
@@ -95,6 +96,7 @@ interface PayrollResponse {
 }
 
 export default function PenggajianPage() {
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = React.useState("ringkasan");
   const [data, setData] = React.useState<PayrollResponse | null>(null);
   const [selectedRunId, setSelectedRunId] = React.useState<string>("");
@@ -158,6 +160,9 @@ export default function PenggajianPage() {
 
   const handleCreateRun = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Buat periode penggajian baru?", description: "Sistem akan menghitung gaji otomatis dari absensi dan hasil QC Lini 1.", confirmLabel: "Ya, Buat Periode" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -193,6 +198,9 @@ export default function PenggajianPage() {
 
   const handleUpdateSlip = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Perbarui slip gaji?", description: "Perubahan nominal tunjangan/potongan slip gaji akan disimpan.", confirmLabel: "Ya, Simpan" });
+    if (!ok) return;
+
     if (!editItem) return;
     setSubmitting(true);
     setFeedback(null);
@@ -224,6 +232,9 @@ export default function PenggajianPage() {
   };
 
   const handleApproveRun = async () => {
+    const ok = await confirm({ title: "Setujui periode penggajian?", description: "Periode gaji akan difinalisasi dan siap dibayarkan.", confirmLabel: "Ya, Setujui", tone: "warning" });
+    if (!ok) return;
+
     if (!activeRun) return;
     setSubmitting(true);
     setFeedback(null);
@@ -245,6 +256,9 @@ export default function PenggajianPage() {
   };
 
   const handlePayRun = async () => {
+    const ok = await confirm({ title: "Bayarkan gaji sekarang?", description: "Saldo rekening Kas/Bank akan dipotong dan transaksi gaji akan dicatat.", confirmLabel: "Ya, Bayarkan", tone: "danger" });
+    if (!ok) return;
+
     if (!activeRun || !payAccountId) return;
     setSubmitting(true);
     setFeedback(null);

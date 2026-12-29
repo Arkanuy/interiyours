@@ -26,6 +26,7 @@ import {
   StatusBadge,
   Tabs,
   Textarea,
+  useConfirm,
   type ColumnDef,
 } from "@/components/ui";
 import { formatDate, formatDateTime, formatRupiah } from "@/lib/utils";
@@ -104,6 +105,7 @@ const BATCH_SHORT: Record<string, string> = {
 };
 
 export default function OrderanPage() {
+  const confirm = useConfirm();
   const [orders, setOrders] = React.useState<OrderRow[]>([]);
   const [products, setProducts] = React.useState<ProductOption[]>([]);
   const [counts, setCounts] = React.useState({
@@ -219,6 +221,12 @@ export default function OrderanPage() {
 
   const handleSaveDetail = async () => {
     if (!selectedOrder) return;
+    const ok = await confirm({
+      title: `Perbarui status ${selectedOrder.orderCode}?`,
+      description: `Status pesanan akan diubah menjadi ${editStatus}${editTracking ? ` dengan resi ${editTracking}` : ""}.`,
+      confirmLabel: "Ya, Simpan Perubahan",
+    });
+    if (!ok) return;
     setSavingDetail(true);
     try {
       const res = await fetch("/api/operasional/orders", {
@@ -246,6 +254,12 @@ export default function OrderanPage() {
   const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formCustomer.trim() || formItems.length === 0) return;
+    const ok = await confirm({
+      title: "Buat pesanan manual baru?",
+      description: `Pesanan untuk ${formCustomer.trim()} (${formChannel}) dengan ${formItems.length} item akan disimpan.`,
+      confirmLabel: "Ya, Buat Pesanan",
+    });
+    if (!ok) return;
     setSubmitting(true);
     setError(null);
     try {

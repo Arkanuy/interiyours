@@ -29,6 +29,7 @@ import {
   EmptyState,
   AnimatedNumber,
   STUDIO_EASE,
+  useConfirm,
 } from "@/components/ui";
 import type { SessionUser } from "@/lib/auth";
 import { cn, formatDate, formatDateTime, formatRupiah } from "@/lib/utils";
@@ -151,6 +152,7 @@ interface PackingPayload {
 }
 
 export function PackingClient({ user }: { user: SessionUser | null }) {
+  const confirm = useConfirm();
   const [tab, setTab] = React.useState<PackingTab>("dashboard");
   const [data, setData] = React.useState<PackingPayload | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -248,6 +250,14 @@ export function PackingClient({ user }: { user: SessionUser | null }) {
   }, [allActiveTasks, antreanFilter, antreanSearch]);
 
   const handleConfirmHandover = async (task: PackingTaskRow) => {
+    const ok = await confirm({
+      title: `Konfirmasi serah terima ${task.order?.orderCode ?? "paket"}?`,
+      description:
+        "Paket akan ditandai selesai dikemas, stok bahan kemas dipotong, dan status pesanan diperbarui.",
+      confirmLabel: "Ya, Konfirmasi",
+      tone: "warning",
+    });
+    if (!ok) return;
     setSubmitting(true);
     setError(null);
     try {

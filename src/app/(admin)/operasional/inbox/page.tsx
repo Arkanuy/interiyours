@@ -9,6 +9,7 @@ import {
   ChannelTag,
   PageTransition,
   StatusBadge,
+  useConfirm,
 } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
 import { OpsPageHeader } from "../_components/OpsPageHeader";
@@ -37,6 +38,7 @@ interface InboxThread {
 }
 
 export default function InboxPelangganPage() {
+  const confirm = useConfirm();
   const [threads, setThreads] = React.useState<InboxThread[]>([]);
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
   const [filterChannel, setFilterChannel] = React.useState("ALL");
@@ -81,6 +83,9 @@ export default function InboxPelangganPage() {
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Kirim balasan ke pelanggan?", description: "Pesan akan disimpan dan ditandai sebagai balasan terkirim.", confirmLabel: "Ya, Kirim" });
+    if (!ok) return;
+
     if (!activeThread || !replyText.trim()) return;
     setSending(true);
     setError(null);

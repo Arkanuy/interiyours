@@ -32,6 +32,7 @@ import {
   EmptyState,
   PageTransition,
   STUDIO_EASE,
+  useConfirm,
 } from "@/components/ui";
 import { ROLE_LABELS, type SessionUser } from "@/lib/auth";
 import type { Role } from "@prisma/client";
@@ -247,6 +248,7 @@ const ALL_ROLES: Role[] = [
 ];
 
 export function OwnerClient({ user }: { user: SessionUser | null }) {
+  const confirm = useConfirm();
   const [tab, setTab] = React.useState<OwnerTab>("dashboard");
   const [reportSub, setReportSub] = React.useState<ReportSub>("operasional");
   const [moreSub, setMoreSub] = React.useState<MoreSub>("pengguna");
@@ -342,6 +344,17 @@ export function OwnerClient({ user }: { user: SessionUser | null }) {
   };
 
   const handleToggleUser = async (targetUser: UserRow) => {
+    const ok = await confirm({
+      title: targetUser.isActive
+        ? `Nonaktifkan akun ${targetUser.name}?`
+        : `Aktifkan kembali akun ${targetUser.name}?`,
+      description: targetUser.isActive
+        ? "Pengguna tidak akan bisa masuk ke sistem sampai diaktifkan kembali."
+        : "Pengguna dapat langsung masuk kembali sesuai perannya.",
+      confirmLabel: targetUser.isActive ? "Ya, Nonaktifkan" : "Ya, Aktifkan",
+      tone: targetUser.isActive ? "danger" : "default",
+    });
+    if (!ok) return;
     setBusyId(targetUser.id);
     try {
       const res = await fetch("/api/produksi/owner", {

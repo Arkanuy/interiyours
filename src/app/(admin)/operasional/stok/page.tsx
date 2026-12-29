@@ -25,6 +25,7 @@ import {
   Tabs,
   Textarea,
   type ColumnDef,
+  useConfirm,
 } from "@/components/ui";
 import { formatDate, formatNumber, formatRupiah } from "@/lib/utils";
 import { OpsPageHeader } from "../_components/OpsPageHeader";
@@ -132,6 +133,7 @@ const STAGE_NAMES: Record<number, string> = {
 };
 
 export default function StokPengadaanPage() {
+  const confirm = useConfirm();
   const [mainTab, setMainTab] = React.useState("stok");
   const [materials, setMaterials] = React.useState<MaterialRow[]>([]);
   const [semiFinished, setSemiFinished] = React.useState<SemiFinishedRow[]>([]);
@@ -246,6 +248,9 @@ export default function StokPengadaanPage() {
   }, []);
 
   const handleAdjustStock = async () => {
+    const ok = await confirm({ title: "Simpan penyesuaian stok?", description: "Stok fisik bahan akan langsung diperbarui.", confirmLabel: "Ya, Perbarui", tone: "warning" });
+    if (!ok) return;
+
     if (!selectedMaterial) return;
     setSaving(true);
     try {
@@ -269,6 +274,9 @@ export default function StokPengadaanPage() {
 
   const handleCreateProcurement = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Buat permintaan pengadaan?", description: "Pengajuan bahan baku akan dikirim ke antrean pengadaan.", confirmLabel: "Ya, Ajukan" });
+    if (!ok) return;
+
     setSaving(true);
     setError(null);
     try {
@@ -297,6 +305,9 @@ export default function StokPengadaanPage() {
   };
 
   const handleUpdateProcurement = async (id: string, status: string) => {
+    const ok = await confirm({ title: "Perbarui status pengadaan?", description: `Status permintaan akan diubah menjadi ${status}.`, confirmLabel: "Ya, Perbarui", tone: status === "DITOLAK" ? "danger" : "warning" });
+    if (!ok) return;
+
     setError(null);
     try {
       const res = await fetch("/api/operasional/inventory", {
@@ -337,6 +348,9 @@ export default function StokPengadaanPage() {
 
   const handleCreatePo = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Terbitkan Purchase Order (PO)?", description: "PO baru akan dibuat untuk supplier yang dipilih.", confirmLabel: "Ya, Terbitkan PO" });
+    if (!ok) return;
+
     setSaving(true);
     setError(null);
     try {
@@ -366,6 +380,9 @@ export default function StokPengadaanPage() {
 
   const handleCreateSupplier = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Tambahkan supplier baru?", description: "Data supplier akan disimpan ke master supplier.", confirmLabel: "Ya, Simpan" });
+    if (!ok) return;
+
     setSaving(true);
     setError(null);
     try {
@@ -398,6 +415,9 @@ export default function StokPengadaanPage() {
   };
 
   const handleToggleSupplier = async (supplierId: string) => {
+    const ok = await confirm({ title: "Ubah status aktif supplier?", description: "Status ketersediaan supplier akan diperbarui.", confirmLabel: "Ya, Ubah", tone: "warning" });
+    if (!ok) return;
+
     try {
       await fetch("/api/operasional/inventory", {
         method: "PATCH",
@@ -422,6 +442,9 @@ export default function StokPengadaanPage() {
 
   const handleConfirmGoodsReceipt = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Konfirmasi penerimaan barang (GR)?", description: "Stok akan ditambah sesuai jumlah barang baik dan tagihan otomatis dibuat/diperbarui.", confirmLabel: "Ya, Konfirmasi GR", tone: "warning" });
+    if (!ok) return;
+
     if (!grPo) return;
     setSaving(true);
     setError(null);

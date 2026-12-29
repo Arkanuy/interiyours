@@ -25,6 +25,7 @@ import {
   AnimatedCard,
   KpiCard,
   type ColumnDef,
+  useConfirm,
 } from "@/components/ui";
 import { formatDate, formatRupiah } from "@/lib/utils";
 
@@ -137,6 +138,7 @@ const STATUS_SHORT: Record<AttStatusType, string> = {
 };
 
 export default function KaryawanAbsensiPage() {
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = React.useState("employees");
   const [month, setMonth] = React.useState("2026-12");
   const [divisionFilter, setDivisionFilter] = React.useState("ALL");
@@ -218,6 +220,9 @@ export default function KaryawanAbsensiPage() {
 
   const handleCreateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Tambahkan karyawan baru?", description: "Data karyawan baru akan disimpan ke sistem SDM & Penggajian.", confirmLabel: "Ya, Tambahkan" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -253,6 +258,9 @@ export default function KaryawanAbsensiPage() {
 
   const handleCreateKasbon = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Catat kasbon karyawan?", description: "Pinjaman kasbon akan dicatat dan mempengaruhi perhitungan gaji.", confirmLabel: "Ya, Catat", tone: "warning" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -280,6 +288,9 @@ export default function KaryawanAbsensiPage() {
   };
 
   const handlePayKasbon = async (kasbon: KasbonRecord) => {
+    const ok = await confirm({ title: "Tandai kasbon dibayar?", description: "Pembayaran kasbon karyawan akan diperbarui.", confirmLabel: "Ya, Konfirmasi" });
+    if (!ok) return;
+
     const remaining = Math.max(0, kasbon.amount - kasbon.paidAmount);
     if (remaining <= 0) return;
     setSubmitting(true);
@@ -307,6 +318,9 @@ export default function KaryawanAbsensiPage() {
 
   const handleRecordAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Simpan absensi karyawan?", description: "Status kehadiran tanggal yang dipilih akan diperbarui.", confirmLabel: "Ya, Simpan" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {

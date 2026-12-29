@@ -34,6 +34,7 @@ import { getAdminNavGroups, getAdminMobileTabs, type NavItem } from "@/lib/navig
 import { SlideDrawer } from "@/components/ui/motion";
 import { InteriyoursLogo } from "@/components/ui/Logo";
 import { NotificationBell } from "@/components/ui/NotificationBell";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const ICON_MAP: Record<NavItem["icon"], React.ComponentType<{ className?: string }>> = {
   "layout-dashboard": LayoutDashboard,
@@ -78,6 +79,7 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const confirm = useConfirm();
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = React.useState(false);
@@ -91,6 +93,17 @@ export function AppShell({
     DEMO_ACCOUNTS[0];
 
   const handleSwitchRole = async (targetRole: Role) => {
+    if (targetRole === role) {
+      setRoleMenuOpen(false);
+      return;
+    }
+    const ok = await confirm({
+      title: `Ganti peran ke ${ROLE_LABELS[targetRole]}?`,
+      description: `Anda akan berpindah dari sesi ${ROLE_LABELS[role]} ke halaman ${ROLE_LABELS[targetRole]}.`,
+      confirmLabel: "Ya, Ganti Peran",
+      tone: "warning",
+    });
+    if (!ok) return;
     setSwitching(true);
     setRoleMenuOpen(false);
     try {
@@ -110,6 +123,13 @@ export function AppShell({
   };
 
   const handleLogout = async () => {
+    const ok = await confirm({
+      title: "Keluar dari akun?",
+      description: `Sesi ${activeUser.name} (${ROLE_LABELS[role]}) akan diakhiri dan Anda akan diarahkan ke halaman login.`,
+      confirmLabel: "Ya, Keluar",
+      tone: "logout",
+    });
+    if (!ok) return;
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();

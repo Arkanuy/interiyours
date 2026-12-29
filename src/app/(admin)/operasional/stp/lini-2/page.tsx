@@ -26,6 +26,7 @@ import {
   StatusBadge,
   Textarea,
   type ColumnDef,
+  useConfirm,
 } from "@/components/ui";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { OpsPageHeader } from "../../_components/OpsPageHeader";
@@ -118,6 +119,7 @@ const BATCH_INFO: Record<
 };
 
 export default function StpLini2Page() {
+  const confirm = useConfirm();
   const [stps, setStps] = React.useState<StpL2Row[]>([]);
   const [eligibleOrders, setEligibleOrders] = React.useState<EligibleOrder[]>([]);
   const [channelSummary, setChannelSummary] = React.useState({
@@ -255,6 +257,9 @@ export default function StpLini2Page() {
   const hasShortage = bomValidation.some((b) => !b.sufficient);
 
   const handlePublishBatch = async () => {
+    const ok = await confirm({ title: "Terbitkan STP Lini 2?", description: "Pesanan terpilih akan dialokasikan ke batch produksi Lini 2.", confirmLabel: "Ya, Terbitkan" });
+    if (!ok) return;
+
     if (selectedIds.length === 0 || hasShortage) return;
     setSubmitting(true);
     setError(null);
@@ -284,6 +289,9 @@ export default function StpLini2Page() {
   };
 
   const handleStatusChange = async (id: string, nextStatus: string) => {
+    const ok = await confirm({ title: "Ubah status STP Lini 2?", description: `Status STP akan diubah menjadi ${nextStatus}.`, confirmLabel: "Ya, Ubah Status", tone: nextStatus === "DIBATALKAN" ? "danger" : "default" });
+    if (!ok) return;
+
     try {
       const res = await fetch("/api/operasional/stp-lini-2", {
         method: "PATCH",

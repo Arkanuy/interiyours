@@ -13,7 +13,9 @@ import {
   Bell,
   CheckCheck,
 } from "lucide-react";
-import { Button, Input, Select, Textarea, StatusBadge, EmptyState } from "@/components/ui";
+import { Button, Input, Select, Textarea, StatusBadge, EmptyState,
+  useConfirm,
+} from "@/components/ui";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import type {
   Lini1Payload,
@@ -50,6 +52,7 @@ export function Lini1MoreView({
   onError,
   onAttendance,
 }: Lini1MoreViewProps) {
+  const confirm = useConfirm();
   const [section, setSection] = React.useState<MoreSection>(null);
 
   // Drill-down sub-states
@@ -88,6 +91,9 @@ export function Lini1MoreView({
 
   const handleReceivePo = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Konfirmasi penerimaan PO?", description: "Stok bahan baku akan ditambah sesuai barang baik.", confirmLabel: "Ya, Konfirmasi", tone: "warning" });
+    if (!ok) return;
+
     if (!selectedPo) return;
     setSubmitting(true);
     try {
@@ -117,6 +123,9 @@ export function Lini1MoreView({
 
   const handleSubmitInv = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Kirim laporan stok fisik?", description: "Laporan LS-L1 akan dikirim untuk verifikasi Admin Operasional.", confirmLabel: "Ya, Kirim" });
+    if (!ok) return;
+
     if (!invMatId || invStock === "") return;
     setSubmitting(true);
     try {

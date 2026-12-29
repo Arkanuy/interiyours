@@ -15,6 +15,7 @@ import {
   PageTransition,
   KpiCard,
   type ColumnDef,
+  useConfirm,
 } from "@/components/ui";
 import { formatDate, formatRupiah } from "@/lib/utils";
 
@@ -102,6 +103,7 @@ const CHANNELS_FEE = [
 ];
 
 export default function HppProdukPage() {
+  const confirm = useConfirm();
   const [items, setItems] = React.useState<HppProductItem[]>([]);
   const [summary, setSummary] = React.useState({
     totalProducts: 0,
@@ -214,6 +216,9 @@ export default function HppProdukPage() {
   };
 
   const handleApplySellingPrice = async (productId: string, newPrice: number, channelName: string) => {
+    const ok = await confirm({ title: "Terapkan harga jual baru?", description: "Harga jual produk ini akan diperbarui di katalog utama.", confirmLabel: "Ya, Terapkan" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -242,6 +247,9 @@ export default function HppProdukPage() {
 
   const handleSubmitHpp = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Simpan perhitungan HPP?", description: "Data HPP produk ini akan disimpan ke database.", confirmLabel: "Ya, Simpan" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {

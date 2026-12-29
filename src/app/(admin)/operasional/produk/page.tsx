@@ -15,6 +15,7 @@ import {
   StatusBadge,
   Tabs,
   type ColumnDef,
+  useConfirm,
 } from "@/components/ui";
 import { formatNumber, formatRupiah } from "@/lib/utils";
 import { OpsPageHeader } from "../_components/OpsPageHeader";
@@ -68,6 +69,7 @@ interface MaterialOption {
 }
 
 export default function ProdukPage() {
+  const confirm = useConfirm();
   const [products, setProducts] = React.useState<ProductRow[]>([]);
   const [categories, setCategories] = React.useState<string[]>([]);
   const [materials, setMaterials] = React.useState<MaterialOption[]>([]);
@@ -145,6 +147,9 @@ export default function ProdukPage() {
 
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Tambahkan produk baru?", description: "Produk baru akan disimpan ke katalog Interiyours.", confirmLabel: "Ya, Simpan" });
+    if (!ok) return;
+
     setSaving(true);
     setError(null);
     try {
@@ -178,6 +183,9 @@ export default function ProdukPage() {
 
   const handleAddVariant = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Tambahkan varian produk?", description: "Varian baru akan ditambahkan ke produk terpilih.", confirmLabel: "Ya, Tambahkan" });
+    if (!ok) return;
+
     if (!selectedProduct) return;
     setSaving(true);
     try {
@@ -209,6 +217,9 @@ export default function ProdukPage() {
 
   const handleAddBom = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Tambahkan komponen BOM?", description: "Kebutuhan bahan akan ditambahkan ke BOM produk.", confirmLabel: "Ya, Tambahkan" });
+    if (!ok) return;
+
     if (!selectedProduct) return;
     setSaving(true);
     try {
@@ -239,6 +250,9 @@ export default function ProdukPage() {
   };
 
   const handleDeleteBom = async (bomId: string) => {
+    const ok = await confirm({ title: "Hapus komponen BOM?", description: "Komponen ini akan dihapus dari daftar BOM produk.", confirmLabel: "Ya, Hapus", tone: "danger" });
+    if (!ok) return;
+
     try {
       await fetch("/api/operasional/products", {
         method: "PATCH",

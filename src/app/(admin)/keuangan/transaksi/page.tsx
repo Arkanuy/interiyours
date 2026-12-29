@@ -26,6 +26,7 @@ import {
   AnimatedCard,
   KpiCard,
   type ColumnDef,
+  useConfirm,
 } from "@/components/ui";
 import { formatDate, formatDateTime, formatRupiah } from "@/lib/utils";
 
@@ -92,6 +93,7 @@ const CATEGORIES = [
 ];
 
 export default function TransaksiKeuanganPage() {
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = React.useState("transactions");
   const [transactions, setTransactions] = React.useState<TransactionRow[]>([]);
   const [accounts, setAccounts] = React.useState<AccountRow[]>([]);
@@ -236,6 +238,9 @@ export default function TransaksiKeuanganPage() {
 
   const handleCreateTx = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Catat transaksi keuangan?", description: "Transaksi akan disimpan dan saldo akun langsung diperbarui.", confirmLabel: "Ya, Catat" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -263,6 +268,9 @@ export default function TransaksiKeuanganPage() {
 
   const handleTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Proses transfer antar akun?", description: "Saldo akun asal dan tujuan akan diperbarui.", confirmLabel: "Ya, Transfer", tone: "warning" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -290,6 +298,9 @@ export default function TransaksiKeuanganPage() {
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Tambahkan akun kas/bank?", description: "Akun baru akan dibuat untuk pencatatan transaksi.", confirmLabel: "Ya, Tambahkan" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -317,6 +328,9 @@ export default function TransaksiKeuanganPage() {
 
   const handleCreateBill = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Simpan tagihan baru?", description: "Tagihan akan ditambahkan ke daftar kewajiban pembayaran.", confirmLabel: "Ya, Simpan" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -350,6 +364,9 @@ export default function TransaksiKeuanganPage() {
 
   const handleCreateSpecialPayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Ajukan pembayaran khusus?", description: "Pengajuan akan dikirim ke antrean persetujuan Owner.", confirmLabel: "Ya, Ajukan", tone: "warning" });
+    if (!ok) return;
+
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -382,6 +399,9 @@ export default function TransaksiKeuanganPage() {
   };
 
   const handlePayBill = async () => {
+    const ok = await confirm({ title: "Konfirmasi pembayaran tagihan?", description: "Saldo akun yang dipilih akan dipotong sesuai nominal bayar.", confirmLabel: "Ya, Bayar", tone: "warning" });
+    if (!ok) return;
+
     if (!payBillTarget || !payAccountId) return;
     setSubmitting(true);
     setFeedback(null);
@@ -417,6 +437,9 @@ export default function TransaksiKeuanganPage() {
   };
 
   const handleSaveOpeningBalance = async (accountId: string) => {
+    const ok = await confirm({ title: "Simpan saldo awal akun?", description: "Saldo awal akun akan diperbarui.", confirmLabel: "Ya, Simpan", tone: "warning" });
+    if (!ok) return;
+
     const val = Number(openingBalances[accountId] ?? 0);
     setSubmitting(true);
     setFeedback(null);

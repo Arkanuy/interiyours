@@ -26,6 +26,7 @@ import {
   StatusBadge,
   Textarea,
   type ColumnDef,
+  useConfirm,
 } from "@/components/ui";
 import { formatDate, formatNumber, formatRupiah } from "@/lib/utils";
 import { OpsPageHeader } from "../../_components/OpsPageHeader";
@@ -121,6 +122,7 @@ const SIX_CORE_SKUS = [
 ];
 
 export default function StpLini1Page() {
+  const confirm = useConfirm();
   const [stps, setStps] = React.useState<StpL1Row[]>([]);
   const [materials, setMaterials] = React.useState<MaterialRow[]>([]);
   const [components, setComponents] = React.useState<ComponentRecommendation[]>([]);
@@ -224,6 +226,9 @@ export default function StpLini1Page() {
   };
 
   const handleSaveRevise = async () => {
+    const ok = await confirm({ title: "Simpan revisi STP Lini 1?", description: "Target dan catatan revisi STP akan diperbarui.", confirmLabel: "Ya, Simpan Revisi", tone: "warning" });
+    if (!ok) return;
+
     if (!detailStp) return;
     setSavingRevise(true);
     setError(null);
@@ -304,6 +309,9 @@ export default function StpLini1Page() {
   const hasMaterialShortage = shortageMaterials.length > 0;
 
   const handleRequestShortageProcurement = async () => {
+    const ok = await confirm({ title: "Ajukan pengadaan bahan kurang?", description: "Permintaan pengadaan untuk bahan yang kurang akan dibuat.", confirmLabel: "Ya, Ajukan", tone: "warning" });
+    if (!ok) return;
+
     if (shortageMaterials.length === 0) return;
     setRequestingProc(true);
     setError(null);
@@ -394,6 +402,9 @@ export default function StpLini1Page() {
   );
 
   const handlePublish = async (targetStatus: "DRAFT" | "TERBIT") => {
+    const ok = await confirm({ title: targetStatus === "TERBIT" ? "Terbitkan STP Lini 1?" : "Simpan sebagai Draf STP?", description: targetStatus === "TERBIT" ? "STP akan langsung aktif untuk Koordinator Lini 1." : "Draf dapat diubah nanti.", confirmLabel: targetStatus === "TERBIT" ? "Ya, Terbitkan" : "Ya, Simpan Draf" });
+    if (!ok) return;
+
     if (selectedComponents.length === 0) return;
     setPublishing(true);
     setError(null);
@@ -436,6 +447,9 @@ export default function StpLini1Page() {
   };
 
   const handleStatusChange = async (id: string, nextStatus: string) => {
+    const ok = await confirm({ title: "Ubah status STP Lini 1?", description: `Status STP akan diubah menjadi ${nextStatus}.`, confirmLabel: "Ya, Ubah Status", tone: nextStatus === "DIBATALKAN" ? "danger" : "default" });
+    if (!ok) return;
+
     try {
       const res = await fetch("/api/operasional/stp-lini-1", {
         method: "PATCH",

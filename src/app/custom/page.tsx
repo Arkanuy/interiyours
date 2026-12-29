@@ -24,6 +24,7 @@ import {
   PageTransition,
   Tabs,
   Textarea,
+  useConfirm,
 } from "@/components/ui";
 import { formatDate, formatRupiah } from "@/lib/utils";
 
@@ -121,6 +122,7 @@ function StickerIcon({
 }
 
 export default function CustomerCustomStudioPage() {
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = React.useState("studio");
   const [catalog, setCatalog] = React.useState<CatalogProduct[]>(DEFAULT_CATALOG);
   const [savedDesigns, setSavedDesigns] = React.useState<SavedDesignRow[]>([]);
@@ -212,6 +214,9 @@ export default function CustomerCustomStudioPage() {
 
   const handleSubmitModal = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Kirim permintaan kustom ini?", description: "Desain atau pesanan Anda akan langsung diteruskan ke tim Interiyours.", confirmLabel: "Ya, Kirim" });
+    if (!ok) return;
+
     if (!modalMode) return;
     setSubmitting(true);
     setErrorMsg(null);

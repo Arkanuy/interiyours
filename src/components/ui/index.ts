@@ -14,6 +14,14 @@ export { ChannelTag, type ChannelTagProps } from "./ChannelTag";
 export { KpiCard, type KpiCardProps } from "./KpiCard";
 export { DataTable, type DataTableProps, type ColumnDef } from "./DataTable";
 export { Modal, type ModalProps } from "./Modal";
+export {
+  ConfirmDialog,
+  ConfirmProvider,
+  useConfirm,
+  type ConfirmDialogProps,
+  type ConfirmOptions,
+  type ConfirmTone,
+} from "./ConfirmDialog";
 export { Tabs, type TabsProps, type TabItem } from "./Tabs";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export {

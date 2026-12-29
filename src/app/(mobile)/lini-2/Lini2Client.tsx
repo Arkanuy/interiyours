@@ -31,6 +31,7 @@ import {
   EmptyState,
   AnimatedNumber,
   STUDIO_EASE,
+  useConfirm,
 } from "@/components/ui";
 import type { SessionUser } from "@/lib/auth";
 import { cn, formatDate, formatDateTime, formatRupiah } from "@/lib/utils";
@@ -208,6 +209,7 @@ function formatCountdown(startedAt: string | null, nowMs: number): {
 }
 
 export function Lini2Client({ user }: { user: SessionUser | null }) {
+  const confirm = useConfirm();
   const [tab, setTab] = React.useState<Lini2Tab>("dashboard");
   const [stpMode, setStpMode] = React.useState<StpListMode>("aktif");
   const [flowStep, setFlowStep] = React.useState<StpFlowStep>("list");
@@ -318,6 +320,9 @@ export function Lini2Client({ user }: { user: SessionUser | null }) {
 
   const handleSaveProductionAndNextQc = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Simpan hasil produksi & lanjut QC?", description: "Hasil perakitan Lini 2 akan dicatat dan lanjut ke tahap pemeriksaan QC.", confirmLabel: "Ya, Simpan & Lanjut" });
+    if (!ok) return;
+
     if (!selectedStp) return;
     setSubmitting(true);
     setError(null);
@@ -359,6 +364,9 @@ export function Lini2Client({ user }: { user: SessionUser | null }) {
 
   const handleSaveQcInspect = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Simpan hasil pemeriksaan QC?", description: "Unit yang lolos akan siap diteruskan ke antrean Packing.", confirmLabel: "Ya, Simpan QC", tone: "warning" });
+    if (!ok) return;
+
     if (!selectedStp) return;
     setSubmitting(true);
     setError(null);
@@ -406,6 +414,9 @@ export function Lini2Client({ user }: { user: SessionUser | null }) {
 
   const handleSaveReworkQc = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Simpan hasil QC ulang rework?", description: "Status unit hasil perbaikan akan diperbarui.", confirmLabel: "Ya, Simpan" });
+    if (!ok) return;
+
     if (!selectedStp) return;
     setSubmitting(true);
     setError(null);
@@ -490,6 +501,9 @@ export function Lini2Client({ user }: { user: SessionUser | null }) {
 
   const handleReceivePo = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Konfirmasi penerimaan PO?", description: "Stok komponen akan ditambah sesuai barang baik.", confirmLabel: "Ya, Konfirmasi", tone: "warning" });
+    if (!ok) return;
+
     if (!poModal) return;
     setSubmitting(true);
     try {
@@ -517,6 +531,9 @@ export function Lini2Client({ user }: { user: SessionUser | null }) {
 
   const handleSubmitProcurement = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Ajukan pengadaan komponen?", description: "Permintaan akan dikirim ke Admin Operasional.", confirmLabel: "Ya, Ajukan" });
+    if (!ok) return;
+
     if (!procMaterialId) return;
     setSubmitting(true);
     try {
@@ -543,6 +560,9 @@ export function Lini2Client({ user }: { user: SessionUser | null }) {
 
   const handleSubmitInvReport = async (e: React.FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({ title: "Kirim laporan stok fisik?", description: "Laporan LP-STOK-L2 akan dikirim untuk verifikasi Admin.", confirmLabel: "Ya, Kirim" });
+    if (!ok) return;
+
     if (!repMatId || repStock === "") return;
     setSubmitting(true);
     try {
@@ -569,6 +589,9 @@ export function Lini2Client({ user }: { user: SessionUser | null }) {
   };
 
   const handleAttendance = async (employeeId: string, status: string) => {
+    const ok = await confirm({ title: "Perbarui absensi tim Lini 2?", description: `Status kehadiran akan diubah menjadi ${status}.`, confirmLabel: "Ya, Simpan" });
+    if (!ok) return;
+
     setBusyId(employeeId);
     try {
       const res = await fetch("/api/produksi/lini-2", {

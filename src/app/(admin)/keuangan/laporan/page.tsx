@@ -13,6 +13,7 @@ import {
   AnimatedCard,
   ChannelTag,
   STUDIO_EASE,
+  useConfirm,
 } from "@/components/ui";
 import { formatDate, formatRupiah } from "@/lib/utils";
 import type { SalesChannel } from "@prisma/client";
@@ -108,6 +109,7 @@ interface ReportsResponse {
 }
 
 export default function LaporanKeuanganPage() {
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = React.useState("ringkasan");
   const [preset, setPreset] = React.useState("ALL");
   const [period, setPeriod] = React.useState("2026-12");
@@ -148,6 +150,9 @@ export default function LaporanKeuanganPage() {
   }, [loadData]);
 
   const handleSettleMarketplace = async (channel: SalesChannel) => {
+    const ok = await confirm({ title: "Cairkan saldo marketplace?", description: "Dana marketplace akan ditransfer ke rekening Bank Operasional.", confirmLabel: "Ya, Cairkan", tone: "warning" });
+    if (!ok) return;
+
     setSettlingChannel(channel);
     setFeedback(null);
     try {
