@@ -60,6 +60,9 @@ export async function POST(request: NextRequest) {
       customerPhone?: string;
       shippingAddress?: string;
       productType: string;
+      productName?: string;
+      baseImage?: string;
+      basePrice?: number;
       stickersJson?: string;
       customText?: string;
       qty?: number;
@@ -73,9 +76,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const item =
+    const fallbackItem =
       STUDIO_CATALOG.find((c) => c.productType === body.productType) ??
       STUDIO_CATALOG[0];
+
+    const item = {
+      productType: body.productType || fallbackItem.productType,
+      skuMatch: fallbackItem.skuMatch,
+      name: body.productName?.trim() || fallbackItem.name,
+      baseImage:
+        body.baseImage?.startsWith("/") ? body.baseImage : fallbackItem.baseImage,
+      basePrice:
+        typeof body.basePrice === "number" && body.basePrice > 0
+          ? Math.round(body.basePrice)
+          : fallbackItem.basePrice,
+      customFee: fallbackItem.customFee,
+    };
 
     const qty = Math.max(1, Number(body.qty) || 1);
     const hasCustom = Boolean(
