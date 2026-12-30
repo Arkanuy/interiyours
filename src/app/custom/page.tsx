@@ -26,6 +26,7 @@ import {
   useConfirm,
 } from "@/components/ui";
 import { cn, formatDate, formatRupiah } from "@/lib/utils";
+import { Atelier3DViewer } from "@/components/custom/Atelier3DViewer";
 
 interface AtelierRow {
   0: string; // variant label
@@ -460,56 +461,51 @@ export default function CustomerCustomStudioPage() {
                     </div>
 
                     <div
-                      className="relative flex min-h-[380px] items-center justify-center overflow-hidden p-8 sm:min-h-[460px]"
+                      className="relative overflow-hidden"
                       style={{
                         background:
                           "radial-gradient(circle at 50% 42%, #FFFFFF 0%, #EFECE4 68%, #E4DFD3 100%)",
                       }}
                     >
-                      <motion.div
-                        key={activeProduct.model}
-                        initial={{ opacity: 0, scale: 0.96 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.25 }}
-                        className="relative flex max-h-[360px] max-w-[360px] items-center justify-center"
-                      >
-                        <img
-                          src={previewImg}
-                          alt={activeProduct.name}
-                          className="max-h-[340px] w-auto object-contain drop-shadow-xl"
-                        />
+                      <Atelier3DViewer
+                        model={activeProduct.model}
+                        productName={activeProduct.name}
+                        category={activeProduct.cat}
+                        frameColor={frameColor}
+                        dialColor={dialColor}
+                        fallbackImg={previewImg}
+                      />
 
-                        {/* Uploaded Logo Overlay */}
-                        {logoDataUrl && (
-                          <div className="pointer-events-none absolute top-[26%] flex items-center justify-center">
-                            <img
-                              src={logoDataUrl}
-                              alt="Logo kustom"
-                              className="h-14 w-14 rounded-md object-contain shadow-sm"
-                            />
-                          </div>
-                        )}
+                      {/* Uploaded Logo Overlay */}
+                      {logoDataUrl && (
+                        <div className="pointer-events-none absolute left-1/2 top-[26%] -translate-x-1/2 flex items-center justify-center">
+                          <img
+                            src={logoDataUrl}
+                            alt="Logo kustom"
+                            className="h-14 w-14 rounded-md object-contain shadow-sm"
+                          />
+                        </div>
+                      )}
 
-                        {/* Live Engraving Text Overlay */}
-                        {customText.trim() && (
-                          <div
-                            className="pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-md bg-white/70 px-3 py-1 text-center backdrop-blur-[2px]"
-                            style={{ top: `${textY}%` }}
+                      {/* Live Engraving Text Overlay */}
+                      {customText.trim() && (
+                        <div
+                          className="pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-md bg-white/75 px-3 py-1 text-center backdrop-blur-[2px]"
+                          style={{ top: `${textY}%` }}
+                        >
+                          <span
+                            className={cn(
+                              "whitespace-nowrap text-lg font-semibold",
+                              textFont === "script" && "font-script text-2xl",
+                              textFont === "serif" && "font-serif tracking-wide",
+                              textFont === "sans" && "font-sans tracking-wide"
+                            )}
+                            style={{ color: textColor }}
                           >
-                            <span
-                              className={cn(
-                                "whitespace-nowrap text-lg font-semibold",
-                                textFont === "script" && "font-script text-2xl",
-                                textFont === "serif" && "font-serif tracking-wide",
-                                textFont === "sans" && "font-sans tracking-wide"
-                              )}
-                              style={{ color: textColor }}
-                            >
-                              {customText}
-                            </span>
-                          </div>
-                        )}
-                      </motion.div>
+                            {customText}
+                          </span>
+                        </div>
+                      )}
 
                       {/* Color Swatch Badge */}
                       <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-lg border border-border bg-surface/95 px-3 py-1.5 text-xs shadow-sm">
