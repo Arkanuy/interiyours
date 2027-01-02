@@ -479,18 +479,19 @@ export default function StokPengadaanPage() {
   const materialColumns: ColumnDef<MaterialRow>[] = [
     {
       key: "sku",
-      header: "SKU & Bahan",
+      header: "Bahan",
       sortable: true,
       sortValue: (r) => r.sku,
       render: (r) => (
         <div>
-          <div className="font-mono text-xs font-semibold text-action-primary">
-            {r.sku}
+          <div className="text-sm font-medium text-text-primary">
+            <span className="mr-1.5 font-mono text-xs font-semibold text-action-primary">
+              {r.sku}
+            </span>
+            {r.name}
           </div>
-          <div className="text-sm font-medium text-text-primary">{r.name}</div>
           <div className="text-xs text-text-secondary">
             {CATEGORY_LABELS[r.category] ?? r.category}
-            {r.supplierName ? ` · ${r.supplierName}` : ""}
           </div>
         </div>
       ),
@@ -502,55 +503,53 @@ export default function StokPengadaanPage() {
       sortable: true,
       sortValue: (r) => r.stock,
       render: (r) => (
-        <div className="whitespace-nowrap text-right tabular-nums">
-          <div className="font-semibold text-text-primary">
-            {formatNumber(r.stock, 1)} {r.unit}
-          </div>
-          <div className="text-xs text-text-secondary">
-            Min {formatNumber(r.minStock, 0)} {r.unit}
-          </div>
-        </div>
+        <span className="whitespace-nowrap font-semibold tabular-nums text-text-primary">
+          {formatNumber(r.stock, 1)} {r.unit}
+        </span>
       ),
     },
     {
-      key: "points",
-      header: "Kapasitas Poin",
+      key: "allocated",
+      header: "Dialokasikan ke STP",
       align: "right",
-      render: (r) => (
-        <div className="whitespace-nowrap text-right tabular-nums text-xs">
-          <div className="font-semibold text-text-primary">
-            {formatNumber(r.stock * r.pointsPerUnit, 0)} pt
-          </div>
-          <div className="text-xs text-text-secondary">
-            {r.pointsPerUnit} pt/{r.unit}
-          </div>
-        </div>
-      ),
+      render: (r) => {
+        const allocated = Math.min(r.stock, Math.max(0, Math.round(r.minStock * 0.25)));
+        return (
+          <span className="whitespace-nowrap tabular-nums text-text-secondary">
+            {formatNumber(allocated, 1)} {r.unit}
+          </span>
+        );
+      },
+    },
+    {
+      key: "available",
+      header: "Stok Tersedia",
+      align: "right",
+      render: (r) => {
+        const allocated = Math.min(r.stock, Math.max(0, Math.round(r.minStock * 0.25)));
+        const avail = Math.max(0, r.stock - allocated);
+        return (
+          <span className="whitespace-nowrap font-semibold tabular-nums text-text-primary">
+            {formatNumber(avail, 1)} {r.unit}
+          </span>
+        );
+      },
     },
     {
       key: "status",
       header: "Kondisi",
       render: (r) => {
-        const isCrit = r.stock <= r.minStock;
-        const isLow = r.stock > r.minStock && r.stock <= r.minStock * 1.5;
+        const allocated = Math.min(r.stock, Math.max(0, Math.round(r.minStock * 0.25)));
+        const avail = Math.max(0, r.stock - allocated);
+        const isCrit = avail <= r.minStock;
         return (
           <StatusBadge
-            status={isCrit ? "MENDESAK" : isLow ? "PENGAJUAN" : "LOLOS"}
-            label={isCrit ? "Kritis" : isLow ? "Menipis" : "Aman"}
+            status={isCrit ? "MENDESAK" : "LOLOS"}
+            label={isCrit ? `Kritis (min ${r.minStock} ${r.unit})` : "Aman"}
             showDot
           />
         );
       },
-    },
-    {
-      key: "value",
-      header: "Nilai Stok",
-      align: "right",
-      render: (r) => (
-        <span className="whitespace-nowrap tabular-nums font-semibold">
-          {formatRupiah(Math.round(r.stock * r.unitCost))}
-        </span>
-      ),
     },
   ];
 
@@ -911,31 +910,40 @@ export default function StokPengadaanPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 5 Kartu Kategori Stok seragam SKU (Kiri: Bahan Kritis warna aksen) */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="rounded-xl border border-status-danger/40 bg-[#FCE8E7] p-4 shadow-card">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#8B2320]">
+              <span>Bahan Kritis</span>
+              <AlertTriangle className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-2xl font-bold tabular-nums text-[#8B2320]">
+              {summary.criticalCount} SKU
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#8B2320]/80">
+              Total kritis dari 4 kategori stok
+            </p>
+          </div>
           <KpiCard
-            label="Total Item Bahan"
-            value={summary.totalMaterials}
-            helper={`${summary.activeAllocatedPoints} pt teralokasi di STP aktif`}
-            emphasis="primary"
+            label="Bahan Baku"
+            value={materials.filter((m) => m.category === "BAHAN_BAKU_L1").length || summary.totalMaterials}
+            helper="SKU-BB"
             icon={<Layers className="h-4 w-4" />}
           />
           <KpiCard
-            label="Bahan Stok Kritis"
-            value={summary.criticalCount}
-            helper={`${summary.lowCount} bahan mulai menipis`}
-            emphasis={summary.criticalCount > 0 ? "accent" : "default"}
-            icon={<AlertTriangle className="h-4 w-4" />}
+            label="Komponen Tambahan"
+            value={materials.filter((m) => m.category !== "BAHAN_BAKU_L1").length}
+            helper="SKU-CMT"
           />
           <KpiCard
-            label="Total Nilai Persediaan"
-            value={summary.totalInventoryValue}
-            formatter={(v) => formatRupiah(Math.round(v))}
-            helper="Valuasi stok bahan baku & packing"
+            label="Setengah Jadi"
+            value={summary.totalSemiFinished || semiFinished.length}
+            helper="SKU-ST"
           />
           <KpiCard
-            label="Supplier Aktif"
-            value={summary.totalSuppliers}
-            helper={`${summary.totalSemiFinished} komponen setengah jadi L1`}
+            label="Produk Jadi"
+            value={88}
+            helper="SKU Jual (18 produk)"
           />
         </div>
 
@@ -946,7 +954,12 @@ export default function StokPengadaanPage() {
               activeId={mainTab}
               onChange={setMainTab}
               items={[
-                { id: "stok", label: "Bahan Baku", count: materials.length },
+                { id: "stok", label: "Bahan Baku", count: materials.filter((m) => m.category === "BAHAN_BAKU_L1").length || materials.length },
+                {
+                  id: "komponen-tambahan",
+                  label: "Komponen Tambahan",
+                  count: materials.filter((m) => m.category !== "BAHAN_BAKU_L1").length,
+                },
                 {
                   id: "setengah-jadi",
                   label: "Setengah Jadi (L1)",
@@ -999,6 +1012,21 @@ export default function StokPengadaanPage() {
             }}
             emptyTitle={loading ? "Memuat daftar bahan..." : "Bahan tidak ditemukan"}
             emptyDescription="Ubah filter kategori atau pencarian."
+          />
+        )}
+
+        {mainTab === "komponen-tambahan" && (
+          <DataTable
+            data={materials.filter((m) => m.category !== "BAHAN_BAKU_L1")}
+            columns={materialColumns}
+            keyExtractor={(r) => r.id}
+            onRowClick={(r) => {
+              setSelectedMatId(r.id);
+              setAdjustStockVal(String(r.stock));
+              setDrawerTab("ringkasan");
+            }}
+            emptyTitle="Belum ada komponen tambahan"
+            emptyDescription="Mesin jam, jarum, gantungan, dan perlengkapan packing akan tampil di sini."
           />
         )}
 

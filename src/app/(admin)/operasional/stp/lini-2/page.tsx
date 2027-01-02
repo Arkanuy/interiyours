@@ -699,66 +699,120 @@ export default function StpLini2Page() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-semibold text-text-primary">
-                      2. Validasi Keras BOM & Stok L1/L2
+                      2. Kebutuhan Bahan untuk Sisa Produksi
                     </h2>
                     <p className="text-xs text-text-secondary">
-                      {selectedIds.length} pesanan terpilih
+                      Komponen setengah jadi Lini 1 & bahan perakitan yang digunakan Lini 2.
                     </p>
                   </div>
                   {selectedIds.length > 0 &&
                     (hasShortage ? (
-                      <StatusBadge status="REJECT" label="Diblokir (Stok Kurang)" showDot />
+                      <StatusBadge status="REJECT" label="Stok Kurang" showDot />
                     ) : (
-                      <StatusBadge status="LOLOS" label="Siap Rakit" showDot />
+                      <StatusBadge status="LOLOS" label="Cukup · Siap Rakit" showDot />
                     ))}
                 </div>
 
+                {selectedIds.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-canvas p-3 text-xs">
+                    <div>
+                      <span className="text-text-secondary">Jumlah dipesan</span>
+                      <p className="mt-0.5 text-sm font-bold tabular-nums text-text-primary">
+                        {eligibleOrders
+                          .filter((o) => selectedIds.includes(o.id))
+                          .reduce((s, o) => s + o.items.reduce((a, i) => a + i.qty, 0), 0)}{" "}
+                        pcs
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-text-secondary">Dari stok jadi</span>
+                      <p className="mt-0.5 text-sm font-bold tabular-nums text-text-primary">
+                        {eligibleOrders
+                          .filter((o) => selectedIds.includes(o.id))
+                          .reduce(
+                            (s, o) => s + o.items.reduce((a, i) => a + i.allocatedQty, 0),
+                            0
+                          )}{" "}
+                        pcs
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-text-secondary">Target Lini 2</span>
+                      <p className="mt-0.5 text-sm font-bold tabular-nums text-action-primary">
+                        {eligibleOrders
+                          .filter((o) => selectedIds.includes(o.id))
+                          .reduce(
+                            (s, o) =>
+                              s +
+                              o.items.reduce(
+                                (a, i) => a + (allocations[i.id] ?? Math.max(1, i.qty - i.allocatedQty)),
+                                0
+                              ),
+                            0
+                          )}{" "}
+                        pcs
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {bomValidation.length === 0 ? (
                   <div className="rounded-lg border border-dashed border-border bg-canvas/50 px-4 py-6 text-center text-xs text-text-secondary">
-                    Pilih pesanan di sebelah kiri untuk mengecek kecukupan komponen setengah jadi Lini 1 dan bahan perakitan.
+                    Pilih pesanan di sebelah kiri untuk melihat kebutuhan komponen Lini 2 (termasuk rincian frame & tutup dalam setiap set).
                   </div>
                 ) : (
-                  <div className="w-full max-w-full overflow-x-auto rounded-lg border border-border">
-                    <table className="w-full text-left text-sm">
-                      <thead className="border-b border-border bg-subtle/60 text-xs text-text-secondary">
-                        <tr>
-                          <th className="px-3 py-2 font-semibold">Komponen / Bahan</th>
-                          <th className="px-3 py-2 text-right font-semibold">Butuh</th>
-                          <th className="px-3 py-2 text-right font-semibold">Ada</th>
-                          <th className="px-3 py-2 text-right font-semibold">Selisih</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/80">
-                        {bomValidation.map((b) => (
-                          <tr key={b.key}>
-                            <td className="px-3 py-2.5">
-                              <div className="font-mono text-xs font-semibold text-text-primary">
-                                {b.sku}
-                              </div>
-                              <div className="text-xs text-text-secondary">
-                                {b.name}
-                              </div>
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
-                              {formatNumber(b.needed, 0)}
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
-                              {formatNumber(b.available, 0)}
-                            </td>
-                            <td
-                              className={`whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums ${
-                                b.sufficient
-                                  ? "text-status-success"
-                                  : "text-status-danger"
-                              }`}
-                            >
-                              {b.diff >= 0 ? "+" : ""}
-                              {formatNumber(b.diff, 0)}
-                            </td>
+                  <div className="space-y-3">
+                    <div className="w-full max-w-full overflow-x-auto rounded-lg border border-border">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-border bg-subtle/60 text-text-secondary">
+                          <tr>
+                            <th className="px-3 py-2 font-semibold">BAHAN / KOMPONEN</th>
+                            <th className="px-3 py-2 text-right font-semibold">KEBUTUHAN</th>
+                            <th className="px-3 py-2 text-right font-semibold">STOK TERSEDIA</th>
+                            <th className="px-3 py-2 text-right font-semibold">STATUS</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-border/80">
+                          {bomValidation
+                            .filter(
+                              (b) =>
+                                !/^(LEM-|AMP-|CAT-|FIN-)/i.test(b.sku)
+                            )
+                            .map((b) => (
+                              <tr key={b.key}>
+                                <td className="px-3 py-2.5">
+                                  <div className="font-semibold text-text-primary">
+                                    {b.name}
+                                  </div>
+                                  <div className="font-mono text-[11px] text-text-secondary">
+                                    {b.sku}
+                                    {(b.sku === "FJ-EFRA-29" || b.sku === "CC-B-29") &&
+                                      " · Kompatibel 29 cm (EFRA / Cermin Bulat)"}
+                                  </div>
+                                </td>
+                                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
+                                  {formatNumber(b.needed, 0)} pcs
+                                </td>
+                                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
+                                  {formatNumber(b.available, 0)} pcs
+                                </td>
+                                <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                                  <StatusBadge
+                                    status={b.sufficient ? "LOLOS" : "REJECT"}
+                                    label={b.sufficient ? "Cukup" : "Kurang"}
+                                    tone={b.sufficient ? "success" : "danger"}
+                                  />
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="rounded-lg border border-border bg-canvas px-3.5 py-2.5 text-[11px] text-text-secondary">
+                      <strong className="text-text-primary">Catatan Set & Kompatibilitas:</strong>{" "}
+                      Stok dihitung per komponen penyusun set (mis. Frame EFRA &amp; Tutup EFRA terpisah agar selisih produksi terlihat). Frame EFRA 29 cm dan Frame Cermin Bulat 29 cm memiliki ukuran sama sehingga dapat saling pakai.
+                    </div>
                   </div>
                 )}
 
